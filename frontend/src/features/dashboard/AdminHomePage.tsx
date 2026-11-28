@@ -1,5 +1,5 @@
 import { ArrowRight } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import iconeCadastros from '../../assets/iconeCadastros.png'
 import iconeEscala from '../../assets/iconeEscala.png'
@@ -10,6 +10,7 @@ import iconeReservas from '../../assets/iconeReservas.png'
 import { associadoService } from '../../services/associadoService'
 import { estoqueService } from '../../services/estoqueService'
 import { pedidosService } from '../../services/pedidosService'
+import { useChatAcaoConfirmada } from '../../utils/chatEvents'
 import './AdminHomePage.css'
 
 interface DashboardCardItem {
@@ -46,15 +47,13 @@ export function AdminHomePage() {
     value: null,
   })
 
-  useEffect(() => {
-    let ativo = true
-
+  const carregarMetricas = useCallback((isCancelado?: () => boolean) => {
     Promise.allSettled([
       estoqueService.listarBaixo(),
       associadoService.listar(),
       pedidosService.listar(),
     ]).then(([resEstoque, resAssociados, resPedidos]) => {
-      if (!ativo) return
+      if (isCancelado?.()) return
 
       setEstoqueBaixo({
         loading: false,
@@ -80,11 +79,19 @@ export function AdminHomePage() {
         setPedidosPendentes({ loading: false, value: null })
       }
     })
-
-    return () => {
-      ativo = false
-    }
   }, [])
+
+  useEffect(() => {
+    let cancelado = false
+    carregarMetricas(() => cancelado)
+    return () => {
+      cancelado = true
+    }
+  }, [carregarMetricas])
+
+  useChatAcaoConfirmada(['estoque', 'pedidos'], () => {
+    carregarMetricas()
+  })
 
   const estoqueBadgeText = estoqueBaixo.loading
     ? '...'

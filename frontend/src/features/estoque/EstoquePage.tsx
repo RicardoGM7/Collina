@@ -36,6 +36,7 @@ import {
   isWithinDays,
   parseCurrencyInput,
 } from '../../utils/formatters'
+import { useChatAcaoConfirmada } from '../../utils/chatEvents'
 import './EstoquePage.css'
 
 interface ProductWithStock extends ProdutoDTO {
@@ -177,6 +178,10 @@ export function EstoquePage() {
   useEffect(() => {
     void loadAll()
   }, [loadAll])
+
+  useChatAcaoConfirmada(['estoque'], () => {
+    void loadAll(false)
+  })
 
   // Junção Produto + Estoque pelo produtoId
   const products = useMemo<ProductWithStock[]>(() => {

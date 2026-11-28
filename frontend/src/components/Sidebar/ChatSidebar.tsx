@@ -16,11 +16,14 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  Square,
   X,
 } from 'lucide-react'
+import { useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { getApiErrorMessage } from '../../services/api'
 import { chatService, type AcaoPendenteDTO } from '../../services/chatService'
+import { emitirAcaoChatConfirmada } from '../../utils/chatEvents'
 import './ChatSidebar.css'
 
 type StatusAcaoUi =
@@ -41,15 +44,67 @@ interface ChatMessage {
   role: 'ai' | 'user'
   text: string
   isError?: boolean
+  isStreaming?: boolean
   acoes?: AcaoPendenteUi[]
 }
 
-const ADMIN_SUGGESTIONS = [
+const SUGESTOES_PADRAO = [
+  'Qual o saldo do clube?',
+  'Agenda dos espaços hoje',
   'Quais itens estão acabando?',
   'Pedidos em aberto',
-  'Ver cardápio disponível',
-  'Listar todos os produtos',
 ]
+
+function obterSugestoesContextuais(pathname: string): string[] {
+  const rota = pathname.toLowerCase()
+
+  if (rota.includes('/financeiro') || rota.includes('/mensalidades')) {
+    return [
+      'Qual o saldo do clube?',
+      'Listar inadimplentes',
+      'Fechamento financeiro do mês',
+      'Solicitações de gasto pendentes',
+    ]
+  }
+
+  if (rota.includes('/estoque')) {
+    return [
+      'Quais itens estão acabando?',
+      'Valor total em estoque hoje',
+      'Ver catálogo completo de produtos',
+      'Últimas movimentações de estoque',
+    ]
+  }
+
+  if (rota.includes('/pedidos')) {
+    return [
+      'Pedidos em aberto',
+      'Pedidos de hoje',
+      'Ver cardápio disponível',
+      'Quais itens estão acabando?',
+    ]
+  }
+
+  if (rota.includes('/espacos') || rota.includes('/reservas')) {
+    return [
+      'Agenda dos espaços hoje',
+      'Listar todos os espaços',
+      'Quais espaços estão em manutenção?',
+      'Blocos de horário da quadra',
+    ]
+  }
+
+  if (rota.includes('/cadastros')) {
+    return [
+      'Quantos associados ativos temos?',
+      'Dependentes no limite de 21 anos',
+      'Listar planos do clube',
+      'Quem tem perfil ADMIN?',
+    ]
+  }
+
+  return SUGESTOES_PADRAO
+}
 
 function staggerStyle(index: number): CSSProperties {
   return { '--stagger-index': index } as CSSProperties
@@ -61,25 +116,99 @@ function criarMensagemInicial(nomeUsuario?: string | null): ChatMessage {
   return {
     id: 'welcome',
     role: 'ai',
-    text: `${saudacao} Sou a Carollina AI. Posso consultar itens com estoque baixo, exibir o cardápio, registrar movimentações de estoque e gerenciar pedidos. Como posso ajudar?`,
+    text: `${saudacao} Sou a Carollina AI. Posso consultar financeiro, cadastros (associados, dependentes, planos e usuários), agenda de espaços e reservas (com ações rápidas), além de estoque, cardápio, produtos e pedidos. Como posso ajudar?`,
   }
 }
 
 /**
- * Renderiza trechos **em negrito** de forma segura (sem innerHTML) preservando quebras de linha via CSS.
+ * Renderiza formatação inline segura (sem innerHTML): **negrito**, *itálico* e `código`.
+ * Mantém estabilidade visual mesmo com marcações incompletas durante o streaming ao vivo.
  */
-function renderFormattedText(text: string): ReactNode {
-  const parts = text.split(/(\*\*[^*]+\*\*)/g)
-  return parts.map((part, idx) => {
-    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
-      return <strong key={idx}>{part.slice(2, -2)}</strong>
+function renderInlineMarkdown(texto: string): ReactNode {
+  const partes = texto.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`|\*[^*\n]+\*)/g)
+  return partes.map((parte, idx) => {
+    if (parte.startsWith('**') && parte.endsWith('**') && parte.length > 4) {
+      return <strong key={idx}>{parte.slice(2, -2)}</strong>
     }
-    return part
+    if (parte.startsWith('`') && parte.endsWith('`') && parte.length > 2) {
+      return (
+        <code key={idx} className="chat-md-code">
+          {parte.slice(1, -1)}
+        </code>
+      )
+    }
+    if (parte.startsWith('*') && parte.endsWith('*') && parte.length > 2) {
+      return <em key={idx}>{parte.slice(1, -1)}</em>
+    }
+    return parte
   })
+}
+
+/**
+ * Renderiza Markdown enxuto (títulos, listas com marcadores, negrito, itálico e código)
+ * mantendo o cursor de streaming colado inline na última linha renderizada.
+ */
+function renderFormattedText(text: string, showCursor = false): ReactNode {
+  const linhas = text.replace(/\r\n/g, '\n').split('\n')
+  const ultimoIndiceComConteudo = linhas.reduce(
+    (ultimo, linha, i) => (linha.trim().length > 0 ? i : ultimo),
+    -1,
+  )
+
+  return (
+    <div className="chat-md-content">
+      {linhas.map((linha, idx) => {
+        const anexarCursor =
+          showCursor &&
+          (idx === ultimoIndiceComConteudo ||
+            (ultimoIndiceComConteudo === -1 && idx === linhas.length - 1))
+        const cursor = anexarCursor ? (
+          <span className="chat-stream-cursor" aria-hidden="true" />
+        ) : null
+
+        if (!linha.trim()) {
+          return <div key={idx} className="chat-md-spacer" />
+        }
+
+        const headingMatch = linha.match(/^#{1,3}\s+(.+)$/)
+        if (headingMatch) {
+          return (
+            <div key={idx} className="chat-md-heading">
+              {renderInlineMarkdown(headingMatch[1])}
+              {cursor}
+            </div>
+          )
+        }
+
+        const bulletMatch = linha.match(/^\s*[-*•]\s+(.+)$/)
+        if (bulletMatch) {
+          return (
+            <div key={idx} className="chat-md-bullet">
+              <span className="chat-md-dot" aria-hidden="true">
+                •
+              </span>
+              <span>
+                {renderInlineMarkdown(bulletMatch[1])}
+                {cursor}
+              </span>
+            </div>
+          )
+        }
+
+        return (
+          <div key={idx} className="chat-md-line">
+            {renderInlineMarkdown(linha)}
+            {cursor}
+          </div>
+        )
+      })}
+    </div>
+  )
 }
 
 export function ChatSidebar() {
   const { usuario } = useAuth()
+  const { pathname } = useLocation()
   const [isOpen, setIsOpen] = useState(true)
   const [isAnimating, setIsAnimating] = useState(false)
   const [input, setInput] = useState('')
@@ -94,19 +223,26 @@ export function ChatSidebar() {
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const animTimerRef = useRef<number | null>(null)
+  const streamAbortRef = useRef<AbortController | null>(null)
+
+  const temMensagemStreaming = messages.some((m) => m.isStreaming)
 
   // Reinicia a conversa ao trocar de usuário logado
   useEffect(() => {
+    streamAbortRef.current?.abort()
+    streamAbortRef.current = null
     setConversaId(null)
     setMessages([criarMensagemInicial(usuario?.nome)])
     setInput('')
     setIsLoading(false)
   }, [usuario?.uid, usuario?.nome])
 
-  // Rolagem automática para a última mensagem
+  // Rolagem automática para a última mensagem (instantânea durante streaming para evitar engasgos)
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages, isLoading])
+    messagesEndRef.current?.scrollIntoView({
+      behavior: temMensagemStreaming ? 'auto' : 'smooth',
+    })
+  }, [messages, isLoading, temMensagemStreaming])
 
   function handleToggle(nextOpen: boolean) {
     if (animTimerRef.current !== null) {
@@ -145,11 +281,36 @@ export function ChatSidebar() {
 
   useEffect(() => {
     return () => {
+      streamAbortRef.current?.abort()
+      streamAbortRef.current = null
       if (animTimerRef.current !== null) {
         window.clearTimeout(animTimerRef.current)
       }
     }
   }, [])
+
+  function handleStopGeneration() {
+    if (!streamAbortRef.current) return
+    streamAbortRef.current.abort()
+    streamAbortRef.current = null
+    setMessages((prev) =>
+      prev.map((msg) =>
+        msg.isStreaming
+          ? {
+              ...msg,
+              text: msg.text.trim()
+                ? `${msg.text}\n\n*(Resposta interrompida)*`
+                : '*(Resposta interrompida)*',
+              isStreaming: false,
+            }
+          : msg,
+      ),
+    )
+    setIsLoading(false)
+    window.setTimeout(() => {
+      inputRef.current?.focus()
+    }, 0)
+  }
 
   function handleResetConversation() {
     if (isLoading) return
@@ -183,6 +344,7 @@ export function ChatSidebar() {
   async function handleDecisaoAcao(
     messageId: string,
     acaoId: string,
+    tituloAcao: string,
     decisao: 'confirmar' | 'cancelar',
   ) {
     atualizarEstadoAcao(messageId, acaoId, { status: 'PROCESSANDO' })
@@ -206,6 +368,10 @@ export function ChatSidebar() {
         status: novoStatus,
         resultado: res.mensagem,
       })
+
+      if (decisao === 'confirmar' && novoStatus === 'CONFIRMADA') {
+        emitirAcaoChatConfirmada(acaoId, tituloAcao)
+      }
     } catch (error) {
       const msgErro = getApiErrorMessage(
         error,
@@ -228,47 +394,164 @@ export function ChatSidebar() {
       text: texto,
     }
 
+    const aiMsgId = `ai-${Date.now() + 1}`
+    let bolhaCriada = false
+
+    const controller = new AbortController()
+    streamAbortRef.current = controller
+
     setMessages((prev) => [...prev, userMsg])
     setInput('')
     setIsLoading(true)
 
     try {
-      const resposta = await chatService.enviarMensagem(texto, conversaId)
-      setConversaId(resposta.conversaId)
-
-      const acoesUi: AcaoPendenteUi[] | undefined =
-        resposta.acoesPendentes && resposta.acoesPendentes.length > 0
-          ? resposta.acoesPendentes.map((a) => ({
-              ...a,
-              status: 'PENDENTE',
-            }))
-          : undefined
-
-      setMessages((prev) => [
-        ...prev,
+      await chatService.enviarMensagemStream(
+        texto,
+        conversaId,
         {
-          id: `ai-${Date.now()}`,
-          role: 'ai',
-          text: resposta.mensagem,
-          isError: Boolean(resposta.erro),
-          acoes: acoesUi,
+          onStart: (novoConversaId) => {
+            if (novoConversaId) {
+              setConversaId(novoConversaId)
+            }
+          },
+          onChunk: (trecho) => {
+            if (!trecho) return
+            if (!bolhaCriada) {
+              bolhaCriada = true
+              setMessages((prev) => [
+                ...prev,
+                {
+                  id: aiMsgId,
+                  role: 'ai',
+                  text: trecho,
+                  isStreaming: true,
+                },
+              ])
+            } else {
+              setMessages((prev) =>
+                prev.map((msg) =>
+                  msg.id === aiMsgId
+                    ? { ...msg, text: msg.text + trecho }
+                    : msg,
+                ),
+              )
+            }
+          },
+          onDone: (resultado) => {
+            if (resultado.conversaId) {
+              setConversaId(resultado.conversaId)
+            }
+
+            const acoesUi: AcaoPendenteUi[] | undefined =
+              resultado.acoesPendentes && resultado.acoesPendentes.length > 0
+                ? resultado.acoesPendentes.map((a) => ({
+                    ...a,
+                    status: 'PENDENTE',
+                  }))
+                : undefined
+
+            if (bolhaCriada) {
+              setMessages((prev) =>
+                prev.map((msg) =>
+                  msg.id === aiMsgId
+                    ? {
+                        ...msg,
+                        isStreaming: false,
+                        isError: Boolean(resultado.erro),
+                        acoes: acoesUi,
+                      }
+                    : msg,
+                ),
+              )
+            } else if (acoesUi) {
+              bolhaCriada = true
+              setMessages((prev) => [
+                ...prev,
+                {
+                  id: aiMsgId,
+                  role: 'ai',
+                  text: 'Preparei a alteração abaixo. Revise os detalhes e clique em Confirmar ou Cancelar:',
+                  isStreaming: false,
+                  isError: Boolean(resultado.erro),
+                  acoes: acoesUi,
+                },
+              ])
+            }
+          },
+          onError: (mensagemErro, novoConversaId) => {
+            if (novoConversaId) {
+              setConversaId(novoConversaId)
+            }
+            if (bolhaCriada) {
+              setMessages((prev) =>
+                prev.map((msg) =>
+                  msg.id === aiMsgId
+                    ? {
+                        ...msg,
+                        text: mensagemErro,
+                        isError: true,
+                        isStreaming: false,
+                      }
+                    : msg,
+                ),
+              )
+            } else {
+              bolhaCriada = true
+              setMessages((prev) => [
+                ...prev,
+                {
+                  id: aiMsgId,
+                  role: 'ai',
+                  text: mensagemErro,
+                  isError: true,
+                  isStreaming: false,
+                },
+              ])
+            }
+          },
         },
-      ])
-    } catch (error) {
-      const mensagemErro = getApiErrorMessage(
-        error,
-        'Não foi possível obter resposta da Carollina AI no momento.',
+        controller.signal,
+        pathname,
       )
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `err-${Date.now()}`,
-          role: 'ai',
-          text: mensagemErro,
-          isError: true,
-        },
-      ])
+    } catch (error) {
+      if (controller.signal.aborted) {
+        return
+      }
+      const mensagemErro =
+        error instanceof Error && error.message
+          ? error.message
+          : getApiErrorMessage(
+              error,
+              'Não foi possível obter resposta da Carollina AI no momento.',
+            )
+      if (bolhaCriada) {
+        setMessages((prev) =>
+          prev.map((msg) =>
+            msg.id === aiMsgId
+              ? {
+                  ...msg,
+                  text: mensagemErro,
+                  isError: true,
+                  isStreaming: false,
+                }
+              : msg,
+          ),
+        )
+      } else {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `err-${Date.now()}`,
+            role: 'ai',
+            text: mensagemErro,
+            isError: true,
+          },
+        ])
+      }
     } finally {
+      if (streamAbortRef.current === controller) {
+        streamAbortRef.current = null
+      }
       setIsLoading(false)
       window.setTimeout(() => {
         inputRef.current?.focus()
@@ -316,7 +599,11 @@ export function ChatSidebar() {
             <span className="chat-name">Carollina AI</span>
             <span className="chat-status">
               <span className="chat-status-dot" />
-              {isLoading ? 'Pensando...' : 'Online'}
+              {isLoading
+                ? temMensagemStreaming
+                  ? 'Digitando...'
+                  : 'Pensando...'
+                : 'Online'}
             </span>
           </div>
         </div>
@@ -340,7 +627,11 @@ export function ChatSidebar() {
               <span className="chat-name">Carollina AI</span>
               <span className="chat-status">
                 <span className="chat-status-dot" />
-                {isLoading ? 'Pensando...' : 'Online'}
+                {isLoading
+                  ? temMensagemStreaming
+                    ? 'Digitando...'
+                    : 'Pensando...'
+                  : 'Online'}
               </span>
             </div>
           </div>
@@ -380,7 +671,9 @@ export function ChatSidebar() {
                 } ${msg.isError ? 'chat-bubble-error' : ''} chat-stagger-item`}
                 style={staggerStyle(Math.min(idx, 5))}
               >
-                {msg.role === 'ai' ? renderFormattedText(msg.text) : msg.text}
+                {msg.role === 'ai'
+                  ? renderFormattedText(msg.text, Boolean(msg.isStreaming))
+                  : msg.text}
               </div>
 
               {msg.acoes && msg.acoes.length > 0 && (
@@ -441,6 +734,7 @@ export function ChatSidebar() {
                               void handleDecisaoAcao(
                                 msg.id,
                                 acao.acaoId,
+                                acao.titulo,
                                 'confirmar',
                               )
                             }
@@ -459,6 +753,7 @@ export function ChatSidebar() {
                               void handleDecisaoAcao(
                                 msg.id,
                                 acao.acaoId,
+                                acao.titulo,
                                 'cancelar',
                               )
                             }
@@ -487,7 +782,7 @@ export function ChatSidebar() {
             </div>
           ))}
 
-          {isLoading && (
+          {isLoading && !temMensagemStreaming && (
             <div
               className="chat-bubble chat-bubble-ai chat-bubble-loading"
               aria-live="polite"
@@ -505,9 +800,9 @@ export function ChatSidebar() {
 
           {mostrarSugestoes && (
             <div className="chat-suggestions">
-              {ADMIN_SUGGESTIONS.map((item, idx) => (
+              {obterSugestoesContextuais(pathname).map((item, idx) => (
                 <button
-                  key={item}
+                  key={`${pathname}-${item}`}
                   type="button"
                   className="chat-chip chat-stagger-item"
                   style={staggerStyle(1 + idx)}
@@ -536,14 +831,26 @@ export function ChatSidebar() {
               onChange={(e) => setInput(e.target.value)}
               disabled={isLoading}
             />
-            <button
-              type="submit"
-              className="chat-send-btn"
-              title="Enviar"
-              disabled={isLoading || !input.trim()}
-            >
-              <ArrowRight size={17} />
-            </button>
+            {isLoading ? (
+              <button
+                type="button"
+                className="chat-stop-btn"
+                title="Parar geração"
+                aria-label="Parar resposta da IA"
+                onClick={handleStopGeneration}
+              >
+                <Square size={14} fill="currentColor" />
+              </button>
+            ) : (
+              <button
+                type="submit"
+                className="chat-send-btn"
+                title="Enviar"
+                disabled={!input.trim()}
+              >
+                <ArrowRight size={17} />
+              </button>
+            )}
           </form>
         </div>
       </aside>

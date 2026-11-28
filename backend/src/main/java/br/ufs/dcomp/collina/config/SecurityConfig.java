@@ -2,6 +2,7 @@ package br.ufs.dcomp.collina.config;
 
 import br.ufs.dcomp.collina.repository.auth.UsuarioRepository;
 import com.google.firebase.auth.FirebaseAuth;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -55,6 +56,8 @@ public class SecurityConfig {
                                 HttpServletResponse.SC_FORBIDDEN, "Acesso negado",
                                 "Seu perfil não tem permissão para acessar este recurso.", request.getRequestURI())))
                 .authorizeHttpRequests(authorize -> authorize
+                        // Despachos internos assíncronos (SSE streaming do chat) e de erro após a requisição inicial autenticada
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                         // Pré-flight do CORS e página de erro do Spring
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/error").permitAll()

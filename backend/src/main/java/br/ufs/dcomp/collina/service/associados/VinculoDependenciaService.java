@@ -120,6 +120,17 @@ public class VinculoDependenciaService {
                 .toList();
     }
 
+    // 2.1 Listar vínculos por status (somente leitura; usado em auditorias como limite de 21 anos)
+    @Transactional(readOnly = true)
+    public List<VinculoDependenciaResponseDTO> listarPorStatus(StatusVinculoEnum status) {
+        List<VinculoDependencia> vinculos = status == null
+                ? vinculoRepository.findAll()
+                : vinculoRepository.findByStatus(status);
+        return vinculos.stream()
+                .map(VinculoDependenciaResponseDTO::new)
+                .toList();
+    }
+
     // 3. Buscar vínculo por ID
     @Transactional(readOnly = true)
     public VinculoDependenciaResponseDTO buscarPorId(Integer vinculoId) {

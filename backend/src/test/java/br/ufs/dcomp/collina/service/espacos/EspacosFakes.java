@@ -167,13 +167,25 @@ final class EspacosFakes {
         }
 
         @Override
-        public Optional<Reserva> findWithLockById(Integer id) {
+        public Optional<Reserva> findById(Integer id) {
             return dados.stream().filter(r -> r.getId().equals(id)).findFirst();
+        }
+
+        @Override
+        public Optional<Reserva> findWithLockById(Integer id) {
+            return findById(id);
         }
 
         @Override
         public List<Reserva> findByTitularId(Integer titularId) {
             return dados.stream().filter(r -> r.getTitular().getId().equals(titularId)).toList();
+        }
+
+        @Override
+        public List<Reserva> findByDataUsoAndStatus(LocalDate data, StatusReservaEnum status) {
+            return dados.stream()
+                    .filter(r -> r.getDataUso().equals(data) && r.getStatus() == status)
+                    .toList();
         }
 
         @Override

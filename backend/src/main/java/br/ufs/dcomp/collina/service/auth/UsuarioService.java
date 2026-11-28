@@ -104,6 +104,17 @@ public class UsuarioService {
                 .toList();
     }
 
+    // Consulta estritamente somente leitura em tb_usuario (sem chamadas externas ao Firebase nem gravações).
+    @Transactional(readOnly = true)
+    public List<UsuarioResponseDTO> listarSomenteLeitura() {
+        return usuarioRepository.findAll().stream()
+                .sorted(Comparator.comparing(
+                        u -> (u.getNome() != null && !u.getNome().isBlank() ? u.getNome() : u.getEmail())
+                                .toLowerCase(Locale.ROOT)))
+                .map(u -> paraDTO(u, false))
+                .toList();
+    }
+
     // Cria a conta no Firebase Auth e persiste em tb_usuario já com perfil e status ATIVO.
     @Transactional
     public UsuarioResponseDTO criar(UsuarioCriarRequestDTO dto) {

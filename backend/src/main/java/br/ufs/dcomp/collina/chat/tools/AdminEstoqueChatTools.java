@@ -25,15 +25,15 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.text.Normalizer;
-import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
 import java.util.*;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+
+import static br.ufs.dcomp.collina.chat.tools.ChatToolFormatters.formatarDataHora;
+import static br.ufs.dcomp.collina.chat.tools.ChatToolFormatters.formatarMoeda;
+import static br.ufs.dcomp.collina.chat.tools.ChatToolFormatters.normalizarTexto;
+import static br.ufs.dcomp.collina.chat.tools.ChatToolFormatters.parseDataOpcional;
 
 /**
  * Ferramentas administrativas de estoque, produtos, categorias e pedidos disponíveis exclusivamente para ADMIN.
@@ -46,9 +46,6 @@ import java.util.stream.Collectors;
 public class AdminEstoqueChatTools {
 
     private static final Logger log = LoggerFactory.getLogger(AdminEstoqueChatTools.class);
-    private static final Locale LOCALE_BR = Locale.of("pt", "BR");
-    private static final ZoneId FUSO_BRASIL = ZoneId.of("America/Sao_Paulo");
-    private static final DateTimeFormatter FORMATO_DATA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final Pattern HEX_COLOR_PATTERN = Pattern.compile("^#[0-9A-Fa-f]{6}$");
 
     private final ProdutoService produtoService;
@@ -170,6 +167,9 @@ public class AdminEstoqueChatTools {
     public String consultarEstoqueProduto(
             @ToolParam(description = "ID do produto") Integer produtoId) {
         try {
+            if (produtoId == null) {
+                return "Erro ao consultar estoque: informe o ID do produto.";
+            }
             EstoqueResponseDTO estoque = estoqueService.buscarPorProdutoId(produtoId);
             return String.format("Produto: %s (ID: %d) | Saldo disponível em estoque: %d unidades | Estoque mínimo: %d.",
                     estoque.nomeProduto(), estoque.produtoId(), estoque.quantidade(), estoque.estoqueMinimo());
@@ -204,6 +204,9 @@ public class AdminEstoqueChatTools {
             @ToolParam(description = "ID do produto") Integer produtoId,
             @ToolParam(required = false, description = "Quantidade máxima de registros a retornar (opcional, padrão 15)") Integer limite) {
         try {
+            if (produtoId == null) {
+                return "Erro ao consultar histórico de movimentações: informe o ID do produto.";
+            }
             List<MovimentacaoEstoqueResponseDTO> historico = estoqueService.listarMovimentacoesPorProduto(produtoId);
             if (historico.isEmpty()) {
                 return "Nenhuma movimentação de estoque encontrada para o produto ID " + produtoId + ".";
@@ -255,6 +258,9 @@ public class AdminEstoqueChatTools {
             List<PedidoResponseDTO> pedidos = pedidoService.listarComFiltro(statusEnum, inicio, fim);
             if (cliente != null && !cliente.isBlank()) {
                 String termo = normalizarTexto(cliente);
+                if (termo.isBlank()) {
+                    return "Informe um nome ou e-mail válido para filtrar os pedidos por cliente.";
+                }
                 pedidos = pedidos.stream()
                         .filter(p -> normalizarTexto(p.usuarioNome()).contains(termo)
                                 || normalizarTexto(p.usuarioEmail()).contains(termo))
@@ -322,7 +328,12 @@ public class AdminEstoqueChatTools {
                 return "Erro: a quantidade inicial não pode ser negativa.";
             }
 
-            Set<Integer> catIdsSet = new LinkedHashSet<>(categoriaIds);
+            Set<Integer> catIdsSet = categoriaIds.stream()
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toCollection(LinkedHashSet::new));
+            if (catIdsSet.isEmpty()) {
+                return "Erro: informe pelo menos um ID válido de categoria. Use listarCategorias para ver os IDs disponíveis.";
+            }
             List<String> nomesCategorias = new ArrayList<>();
             for (Integer catId : catIdsSet) {
                 CategoriaResponseDTO cat = categoriaService.buscarPorId(catId);
@@ -371,6 +382,9 @@ public class AdminEstoqueChatTools {
             @ToolParam(required = false, description = "Nova lista de IDs de categorias (opcional)") List<Integer> novaCategoriaIds,
             @ToolParam(required = false, description = "Novo estoque mínimo (opcional)") Integer novoEstoqueMinimo) {
         try {
+            if (produtoId == null) {
+                return "Erro: informe o ID do produto a ser atualizado.";
+            }
             ProdutoResponseDTO atual = produtoService.buscarPorId(produtoId);
 
             if (novoNome == null && novoPreco == null && novaDescricao == null
@@ -410,10 +424,12 @@ public class AdminEstoqueChatTools {
 
             Set<Integer> catIdsFinal = null;
             if (novaCategoriaIds != null) {
-                if (novaCategoriaIds.isEmpty()) {
-                    return "Erro: o produto deve permanecer vinculado a pelo menos uma categoria.";
+                catIdsFinal = novaCategoriaIds.stream()
+                        .filter(Objects::nonNull)
+                        .collect(Collectors.toCollection(LinkedHashSet::new));
+                if (catIdsFinal.isEmpty()) {
+                    return "Erro: o produto deve permanecer vinculado a pelo menos uma categoria válida.";
                 }
-                catIdsFinal = new LinkedHashSet<>(novaCategoriaIds);
                 List<String> nomesNovos = new ArrayList<>();
                 for (Integer catId : catIdsFinal) {
                     nomesNovos.add(categoriaService.buscarPorId(catId).nome());
@@ -452,6 +468,9 @@ public class AdminEstoqueChatTools {
     public String removerProduto(
             @ToolParam(description = "ID do produto a ser removido") Integer produtoId) {
         try {
+            if (produtoId == null) {
+                return "Erro: informe o ID do produto a ser removido.";
+            }
             ProdutoResponseDTO atual = produtoService.buscarPorId(produtoId);
             EstoqueResponseDTO estoque = estoqueService.buscarPorProdutoId(produtoId);
 
@@ -530,6 +549,9 @@ public class AdminEstoqueChatTools {
             @ToolParam(description = "Novo nome da categoria") String novoNome,
             @ToolParam(required = false, description = "Nova cor em hexadecimal #RRGGBB (opcional)") String novaCorHex) {
         try {
+            if (categoriaId == null) {
+                return "Erro: informe o ID da categoria a ser editada.";
+            }
             CategoriaResponseDTO atual = categoriaService.buscarPorId(categoriaId);
             if (novoNome == null || novoNome.trim().isBlank()) {
                 return "Erro: o novo nome da categoria é obrigatório.";
@@ -576,6 +598,9 @@ public class AdminEstoqueChatTools {
     public String removerCategoria(
             @ToolParam(description = "ID da categoria a ser removida") Integer categoriaId) {
         try {
+            if (categoriaId == null) {
+                return "Erro: informe o ID da categoria a ser removida.";
+            }
             CategoriaResponseDTO atual = categoriaService.buscarPorId(categoriaId);
 
             long vinculados = produtoService.listarTodos().stream()
@@ -619,6 +644,9 @@ public class AdminEstoqueChatTools {
             @ToolParam(description = "Quantidade movimentada (inteiro maior que zero)") Integer quantidade,
             @ToolParam(required = false, description = "Observação ou motivo da movimentação (opcional)") String observacao) {
         try {
+            if (produtoId == null) {
+                return "Erro: informe o ID do produto a movimentar.";
+            }
             if (tipo == null || tipo.isBlank()) {
                 return "Erro: informe o tipo da movimentação (COMPRA_FORNECEDOR, USO_INTERNO ou PERDA_DANO).";
             }
@@ -688,6 +716,9 @@ public class AdminEstoqueChatTools {
             @ToolParam(description = "ID do produto") Integer produtoId,
             @ToolParam(description = "Novo estoque mínimo (inteiro maior ou igual a zero)") Integer novoMinimo) {
         try {
+            if (produtoId == null) {
+                return "Erro: informe o ID do produto.";
+            }
             if (novoMinimo == null || novoMinimo < 0) {
                 return "Erro: o estoque mínimo não pode ser nulo ou negativo.";
             }
@@ -724,6 +755,9 @@ public class AdminEstoqueChatTools {
     public String marcarPedidoComoEntregue(
             @ToolParam(description = "ID do pedido a ser marcado como entregue") Integer pedidoId) {
         try {
+            if (pedidoId == null) {
+                return "Erro: informe o ID do pedido.";
+            }
             PedidoResponseDTO pedido = pedidoService.buscarPorId(pedidoId);
             if (pedido.statusPedido() != StatusTransacaoEnum.PAGO) {
                 return "Só é permitido marcar como entregue um pedido com status PAGO. Status atual: " + pedido.statusPedido();
@@ -775,36 +809,5 @@ public class AdminEstoqueChatTools {
             throw new IllegalArgumentException("A cor deve estar no formato hexadecimal #RRGGBB (ex: #2BB673).");
         }
         return cor;
-    }
-
-    private LocalDate parseDataOpcional(String valor, String nomeCampo) {
-        if (valor == null || valor.isBlank()) {
-            return null;
-        }
-        try {
-            return LocalDate.parse(valor.trim());
-        } catch (DateTimeParseException ex) {
-            throw new IllegalArgumentException(
-                    "Formato inválido para " + nomeCampo + ": '" + valor + "'. Use o formato YYYY-MM-DD.");
-        }
-    }
-
-    private String formatarMoeda(BigDecimal valor) {
-        BigDecimal seguro = valor != null ? valor : BigDecimal.ZERO;
-        return String.format(LOCALE_BR, "R$ %.2f", seguro);
-    }
-
-    private String formatarDataHora(Instant instante) {
-        if (instante == null) return "-";
-        return FORMATO_DATA_HORA.format(instante.atZone(FUSO_BRASIL));
-    }
-
-    private String normalizarTexto(String texto) {
-        if (texto == null) return "";
-        String semAcento = Normalizer.normalize(texto, Normalizer.Form.NFD)
-                .replaceAll("\\p{InCombiningDiacriticalMarks}+", "");
-        return semAcento.toLowerCase(Locale.ROOT)
-                .replaceAll("[^a-z0-9]+", " ")
-                .trim();
     }
 }

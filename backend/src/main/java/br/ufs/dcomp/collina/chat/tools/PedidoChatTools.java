@@ -17,26 +17,33 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
-import java.text.Normalizer;
 import java.util.*;
 import java.util.stream.Collectors;
+
+import static br.ufs.dcomp.collina.chat.tools.ChatToolFormatters.LOCALE_BR;
+import static br.ufs.dcomp.collina.chat.tools.ChatToolFormatters.formatarMoeda;
+import static br.ufs.dcomp.collina.chat.tools.ChatToolFormatters.normalizarTexto;
 
 /**
  * Ferramentas de cardápio e pedidos para o assistente IA.
  * - Consultas (leitura): executadas imediatamente.
  * - Alterações no banco (escrita): pré-validadas e registradas como ação pendente
  *   via ChatAcaoPendenteService (padrão Human-in-the-Loop).
+ *
+ * Restrito a ADMIN como defesa em profundidade: quando o perfil ASSOCIADO for habilitado
+ * no chat, separar ferramentas de cardápio das operações de pedido e validar titularidade.
  */
 @Component
+@PreAuthorize("hasRole('ADMIN')")
 public class PedidoChatTools {
 
     private static final Logger log = LoggerFactory.getLogger(PedidoChatTools.class);
-    private static final Locale LOCALE_BR = Locale.of("pt", "BR");
 
     private final ProdutoService produtoService;
     private final CategoriaService categoriaService;
@@ -171,6 +178,9 @@ public class PedidoChatTools {
             }
 
             String termoCategoria = normalizar(categoria);
+            if (termoCategoria.isBlank()) {
+                return "Informe um nome válido de categoria para filtrar o cardápio.";
+            }
             String termoLimpo = (termoCategoria.endsWith("s") && termoCategoria.length() > 3)
                     ? termoCategoria.substring(0, termoCategoria.length() - 1)
                     : termoCategoria;
@@ -215,6 +225,9 @@ public class PedidoChatTools {
     public String consultarPedido(
             @ToolParam(description = "ID do pedido a ser consultado") Integer pedidoId) {
         try {
+            if (pedidoId == null) {
+                return "Erro ao consultar pedido: informe o ID do pedido.";
+            }
             PedidoResponseDTO pedido = pedidoService.buscarPorId(pedidoId);
 
             StringBuilder sb = new StringBuilder();
@@ -267,11 +280,16 @@ public class PedidoChatTools {
             Integer usuarioIdAlvo = null;
             String rotuloCliente;
             if (cliente != null && !cliente.isBlank()) {
-                String termoBusca = normalizar(cliente);
+                String clienteLimpo = cliente.trim();
+                String termoBusca = normalizar(clienteLimpo);
+                if (termoBusca.isBlank()) {
+                    return "Informe um nome ou e-mail válido para identificar o cliente do pedido (ou omita o cliente para vincular à sua própria conta).";
+                }
                 List<ClientePedidoResponseDTO> ativos = pedidoService.listarClientesParaPedido();
 
                 List<ClientePedidoResponseDTO> exatos = ativos.stream()
-                        .filter(u -> normalizar(u.nome()).equals(termoBusca)
+                        .filter(u -> (u.email() != null && u.email().trim().equalsIgnoreCase(clienteLimpo))
+                                || normalizar(u.nome()).equals(termoBusca)
                                 || normalizar(u.email()).equals(termoBusca))
                         .toList();
 
@@ -374,6 +392,12 @@ public class PedidoChatTools {
             @ToolParam(description = "ID do produto a ser adicionado") Integer produtoId,
             @ToolParam(description = "Quantidade de itens") Integer quantidade) {
         try {
+            if (pedidoId == null) {
+                return "Erro ao adicionar item: informe o ID do pedido.";
+            }
+            if (produtoId == null) {
+                return "Erro ao adicionar item: informe o ID do produto.";
+            }
             if (quantidade == null || quantidade <= 0) {
                 return "Erro ao adicionar item: a quantidade deve ser maior que zero.";
             }
@@ -433,6 +457,12 @@ public class PedidoChatTools {
             @ToolParam(description = "ID do item no pedido (ItemID) ou ID do produto (ProdID)") Integer identificadorItem,
             @ToolParam(description = "Nova quantidade desejada (maior que zero)") Integer novaQuantidade) {
         try {
+            if (pedidoId == null) {
+                return "Erro ao alterar quantidade: informe o ID do pedido.";
+            }
+            if (identificadorItem == null) {
+                return "Erro ao alterar quantidade: informe o ItemID ou ProdID do item.";
+            }
             if (novaQuantidade == null || novaQuantidade <= 0) {
                 return "Erro ao alterar quantidade: a nova quantidade deve ser maior que zero.";
             }
@@ -485,6 +515,12 @@ public class PedidoChatTools {
             @ToolParam(description = "ID do pedido") Integer pedidoId,
             @ToolParam(description = "ID do item no pedido (ItemID) ou ID do produto (ProdID) a remover") Integer identificadorItem) {
         try {
+            if (pedidoId == null) {
+                return "Erro ao remover item: informe o ID do pedido.";
+            }
+            if (identificadorItem == null) {
+                return "Erro ao remover item: informe o ItemID ou ProdID do item.";
+            }
             PedidoResponseDTO pedido = pedidoService.buscarPorId(pedidoId);
             if (pedido.statusPedido() != StatusTransacaoEnum.AGUARDANDO_PAGAMENTO) {
                 return "Não é permitido remover itens de um pedido com status: " + pedido.statusPedido();
@@ -525,6 +561,9 @@ public class PedidoChatTools {
     public String cancelarPedido(
             @ToolParam(description = "ID do pedido a ser cancelado") Integer pedidoId) {
         try {
+            if (pedidoId == null) {
+                return "Erro ao cancelar pedido: informe o ID do pedido.";
+            }
             PedidoResponseDTO pedido = pedidoService.buscarPorId(pedidoId);
             if (pedido.statusPedido() != StatusTransacaoEnum.AGUARDANDO_PAGAMENTO) {
                 return "Não é permitido cancelar um pedido com status: " + pedido.statusPedido();
@@ -611,17 +650,7 @@ public class PedidoChatTools {
         return "Não vinculado";
     }
 
-    private String formatarMoeda(BigDecimal valor) {
-        BigDecimal seguro = valor != null ? valor : BigDecimal.ZERO;
-        return String.format(LOCALE_BR, "R$ %.2f", seguro);
-    }
-
     private String normalizar(String texto) {
-        if (texto == null) return "";
-        String semAcento = Normalizer.normalize(texto, Normalizer.Form.NFD)
-                .replaceAll("\\p{InCombiningDiacriticalMarks}+", "");
-        return semAcento.toLowerCase(Locale.ROOT)
-                .replaceAll("[^a-z0-9]+", " ")
-                .trim();
+        return normalizarTexto(texto);
     }
 }

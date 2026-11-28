@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -43,25 +44,50 @@ public class ChatAcaoPendenteService {
     }
 
     private final ChatMemory chatMemory;
+    private final ChatConversaLockService lockService;
     private final ConcurrentHashMap<String, AcaoPendenteInterna> acoesPendentes = new ConcurrentHashMap<>();
     private final ThreadLocal<ContextoTurno> contextoAtual = new ThreadLocal<>();
 
-    public ChatAcaoPendenteService(ChatMemory chatMemory) {
+    public ChatAcaoPendenteService(ChatMemory chatMemory, ChatConversaLockService lockService) {
         this.chatMemory = chatMemory;
+        this.lockService = lockService;
     }
 
     public void iniciarTurno(String usuarioUid, String chaveMemoria) {
         limparExpiradas();
-        contextoAtual.set(new ContextoTurno(usuarioUid, chaveMemoria, new ArrayList<>()));
+        contextoAtual.set(new ContextoTurno(usuarioUid, chaveMemoria, Collections.synchronizedList(new ArrayList<>())));
     }
 
     public List<AcaoPendenteDTO> coletarAcoesDoTurno() {
         ContextoTurno ctx = contextoAtual.get();
-        return ctx != null ? List.copyOf(ctx.coletadas()) : List.of();
+        if (ctx == null) {
+            return List.of();
+        }
+        synchronized (ctx.coletadas()) {
+            return List.copyOf(ctx.coletadas());
+        }
     }
 
     public void finalizarTurno() {
         contextoAtual.remove();
+    }
+
+    /**
+     * Captura o contexto do turno atual para propagação entre threads do Reactor durante streaming SSE.
+     */
+    public Object capturarContextoAtual() {
+        return contextoAtual.get();
+    }
+
+    /**
+     * Restaura (ou limpa se null) o contexto do turno na thread atual do Reactor.
+     */
+    public void restaurarContextoAtual(Object contexto) {
+        if (contexto instanceof ContextoTurno turno) {
+            contextoAtual.set(turno);
+        } else {
+            contextoAtual.remove();
+        }
     }
 
     /**
@@ -70,10 +96,12 @@ public class ChatAcaoPendenteService {
     public void descartarAcoesDoTurno() {
         ContextoTurno ctx = contextoAtual.get();
         if (ctx != null) {
-            for (AcaoPendenteDTO dto : ctx.coletadas()) {
-                acoesPendentes.remove(dto.acaoId());
+            synchronized (ctx.coletadas()) {
+                for (AcaoPendenteDTO dto : ctx.coletadas()) {
+                    acoesPendentes.remove(dto.acaoId());
+                }
+                ctx.coletadas().clear();
             }
-            ctx.coletadas().clear();
         }
     }
 
@@ -127,10 +155,15 @@ public class ChatAcaoPendenteService {
 
     /**
      * Confirma e executa efetivamente a alteração no banco de dados (chamado diretamente pelo botão Confirmar).
+     * Serializado com o lock da conversa para evitar corridas na ChatMemory com turnos simultâneos.
      */
     public ResultadoAcaoDTO confirmar(String acaoId, UsuarioAutenticado usuario) {
         validarUsuario(usuario);
         limparExpiradas();
+
+        if (acaoId == null || acaoId.isBlank()) {
+            return new ResultadoAcaoDTO("", "EXPIRADA", "Identificador de ação inválido.", true);
+        }
 
         AcaoPendenteInterna acao = acoesPendentes.get(acaoId);
         if (acao == null) {
@@ -146,43 +179,50 @@ public class ChatAcaoPendenteService {
             throw new AccessDeniedException("Você não tem permissão para confirmar esta ação.");
         }
 
-        // Remove atomicamente ANTES de executar para garantir idempotência contra clique duplo
-        AcaoPendenteInterna removida = acoesPendentes.remove(acaoId);
-        if (removida == null) {
-            return new ResultadoAcaoDTO(acaoId, "EXPIRADA", "Esta ação já foi processada.", true);
-        }
+        return lockService.executarComLock(acao.chaveMemoria(), () -> {
+            // Remove atomicamente ANTES de executar para garantir idempotência contra clique duplo
+            AcaoPendenteInterna removida = acoesPendentes.remove(acaoId);
+            if (removida == null) {
+                return new ResultadoAcaoDTO(acaoId, "EXPIRADA", "Esta ação já foi processada.", true);
+            }
 
-        if (Instant.now().isAfter(removida.expiraEm())) {
-            return new ResultadoAcaoDTO(
-                    acaoId,
-                    "EXPIRADA",
-                    "O tempo de confirmação desta ação expirou (10 minutos). Solicite novamente à IA.",
-                    true
-            );
-        }
+            if (Instant.now().isAfter(removida.expiraEm())) {
+                return new ResultadoAcaoDTO(
+                        acaoId,
+                        "EXPIRADA",
+                        "O tempo de confirmação desta ação expirou (10 minutos). Solicite novamente à IA.",
+                        true
+                );
+            }
 
-        try {
-            String resultado = removida.executor().get();
-            registrarNaMemoria(removida.chaveMemoria(),
-                    "[Ação confirmada pelo administrador] " + removida.dto().titulo() + " -> " + resultado);
-            log.info("Ação confirmada e executada | acaoId={} | titulo='{}' | usuario={}",
-                    acaoId, removida.dto().titulo(), usuario.uid());
-            return new ResultadoAcaoDTO(acaoId, "CONFIRMADA", resultado, false);
-        } catch (Exception ex) {
-            log.warn("Falha ao executar ação confirmada | acaoId={} | erro={}", acaoId, ex.getMessage());
-            String msgErro = "Não foi possível concluir a ação: " + ex.getMessage();
-            registrarNaMemoria(removida.chaveMemoria(),
-                    "[Falha ao executar ação confirmada] " + removida.dto().titulo() + " -> " + msgErro);
-            return new ResultadoAcaoDTO(acaoId, "ERRO", msgErro, true);
-        }
+            try {
+                String resultado = removida.executor().get();
+                registrarNaMemoria(removida.chaveMemoria(),
+                        "[Ação confirmada pelo administrador] " + removida.dto().titulo() + " -> " + resultado);
+                log.info("Ação confirmada e executada | acaoId={} | titulo='{}' | usuario={}",
+                        acaoId, removida.dto().titulo(), usuario.uid());
+                return new ResultadoAcaoDTO(acaoId, "CONFIRMADA", resultado, false);
+            } catch (Exception ex) {
+                log.warn("Falha ao executar ação confirmada | acaoId={} | erro={}", acaoId, ex.getMessage());
+                String msgErro = "Não foi possível concluir a ação: " + ex.getMessage();
+                registrarNaMemoria(removida.chaveMemoria(),
+                        "[Falha ao executar ação confirmada] " + removida.dto().titulo() + " -> " + msgErro);
+                return new ResultadoAcaoDTO(acaoId, "ERRO", msgErro, true);
+            }
+        });
     }
 
     /**
      * Cancela a ação pendente sem realizar nenhuma alteração no banco de dados.
+     * Serializado com o lock da conversa para evitar corridas na ChatMemory com turnos simultâneos.
      */
     public ResultadoAcaoDTO cancelar(String acaoId, UsuarioAutenticado usuario) {
         validarUsuario(usuario);
         limparExpiradas();
+
+        if (acaoId == null || acaoId.isBlank()) {
+            return new ResultadoAcaoDTO("", "CANCELADA", "Identificador de ação inválido.", false);
+        }
 
         AcaoPendenteInterna acao = acoesPendentes.get(acaoId);
         if (acao == null) {
@@ -193,18 +233,24 @@ public class ChatAcaoPendenteService {
             throw new AccessDeniedException("Você não tem permissão para cancelar esta ação.");
         }
 
-        acoesPendentes.remove(acaoId);
-        registrarNaMemoria(acao.chaveMemoria(),
-                "[Ação cancelada pelo administrador] Nenhuma alteração foi feita para: " + acao.dto().titulo());
-        log.info("Ação cancelada pelo administrador | acaoId={} | titulo='{}' | usuario={}",
-                acaoId, acao.dto().titulo(), usuario.uid());
+        return lockService.executarComLock(acao.chaveMemoria(), () -> {
+            AcaoPendenteInterna removida = acoesPendentes.remove(acaoId);
+            if (removida == null) {
+                return new ResultadoAcaoDTO(acaoId, "CANCELADA", "Ação já cancelada ou expirada.", false);
+            }
 
-        return new ResultadoAcaoDTO(
-                acaoId,
-                "CANCELADA",
-                "Ação cancelada. Nenhuma alteração foi feita no banco de dados.",
-                false
-        );
+            registrarNaMemoria(removida.chaveMemoria(),
+                    "[Ação cancelada pelo administrador] Nenhuma alteração foi feita para: " + removida.dto().titulo());
+            log.info("Ação cancelada pelo administrador | acaoId={} | titulo='{}' | usuario={}",
+                    acaoId, removida.dto().titulo(), usuario.uid());
+
+            return new ResultadoAcaoDTO(
+                    acaoId,
+                    "CANCELADA",
+                    "Ação cancelada. Nenhuma alteração foi feita no banco de dados.",
+                    false
+            );
+        });
     }
 
     private void registrarNaMemoria(String chaveMemoria, String texto) {
@@ -221,8 +267,18 @@ public class ChatAcaoPendenteService {
         }
     }
 
-    private void limparExpiradas() {
+    /**
+     * Remove da memória todas as ações pendentes cujo prazo de confirmação (TTL) já expirou.
+     */
+    public int limparExpiradas() {
         Instant agora = Instant.now();
-        acoesPendentes.entrySet().removeIf(entry -> agora.isAfter(entry.getValue().expiraEm()));
+        int removidas = 0;
+        for (var entry : acoesPendentes.entrySet()) {
+            if (agora.isAfter(entry.getValue().expiraEm())
+                    && acoesPendentes.remove(entry.getKey(), entry.getValue())) {
+                removidas++;
+            }
+        }
+        return removidas;
     }
 }

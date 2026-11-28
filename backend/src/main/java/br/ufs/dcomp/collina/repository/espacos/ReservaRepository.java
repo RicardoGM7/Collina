@@ -18,10 +18,15 @@ public interface ReservaRepository extends Repository<Reserva, Integer> {
 
     Reserva save(Reserva reserva);
 
+    Optional<Reserva> findById(Integer id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Reserva> findWithLockById(Integer id);
 
     List<Reserva> findByTitularId(Integer titularId);
+
+    // Agenda do dia em todos os espaços
+    List<Reserva> findByDataUsoAndStatus(LocalDate dataUso, StatusReservaEnum status);
 
     // Agenda do dia de um espaço (blocos ocupados)
     List<Reserva> findByEspacoIdAndDataUsoAndStatus(Integer espacoId, LocalDate dataUso, StatusReservaEnum status);

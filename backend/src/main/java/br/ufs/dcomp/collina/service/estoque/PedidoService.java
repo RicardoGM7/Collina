@@ -20,12 +20,14 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.*;
 
 @Service
 public class PedidoService {
 
+    private static final ZoneId FUSO_BRASIL = ZoneId.of("America/Sao_Paulo");
     private static final Instant DATA_MINIMA = LocalDate.of(1900, 1, 1).atStartOfDay().toInstant(ZoneOffset.UTC);
     private static final Instant DATA_MAXIMA = LocalDate.of(9999, 12, 31).atStartOfDay().toInstant(ZoneOffset.UTC);
 
@@ -189,8 +191,8 @@ public class PedidoService {
             throw new IllegalArgumentException("A data final não pode ser anterior à data inicial.");
         }
 
-        Instant inicio = dataInicio != null ? dataInicio.atStartOfDay().toInstant(ZoneOffset.UTC) : DATA_MINIMA;
-        Instant fim = dataFim != null ? dataFim.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC) : DATA_MAXIMA;
+        Instant inicio = dataInicio != null ? dataInicio.atStartOfDay(FUSO_BRASIL).toInstant() : DATA_MINIMA;
+        Instant fim = dataFim != null ? dataFim.plusDays(1).atStartOfDay(FUSO_BRASIL).toInstant() : DATA_MAXIMA;
 
         return pedidoRepository.buscarPorFiltro(status, inicio, fim)
                 .stream()

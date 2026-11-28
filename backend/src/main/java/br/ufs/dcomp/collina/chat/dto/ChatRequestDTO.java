@@ -9,6 +9,12 @@ public record ChatRequestDTO(
         String mensagem,
 
         @Size(max = 100, message = "O identificador da conversa deve ter no máximo 100 caracteres.")
-        String conversaId
+        String conversaId,
+
+        @Size(max = 120, message = "O caminho da página atual deve ter no máximo 120 caracteres.")
+        String paginaAtual
 ) {
+    public ChatRequestDTO(String mensagem, String conversaId) {
+        this(mensagem, conversaId, null);
+    }
 }

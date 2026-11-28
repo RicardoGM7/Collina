@@ -31,6 +31,7 @@ import {
   isIsoDateToday,
   parseCurrencyInput,
 } from '../../utils/formatters'
+import { useChatAcaoConfirmada } from '../../utils/chatEvents'
 import './AdminPedidosPage.css'
 
 interface CatalogProduct {
@@ -169,6 +170,10 @@ export function AdminPedidosPage() {
   useEffect(() => {
     void loadData()
   }, [loadData])
+
+  useChatAcaoConfirmada(['pedidos', 'estoque'], () => {
+    void loadData(false)
+  })
 
   const selectedOrder = useMemo<PedidoDTO | null>(() => {
     if (selectedOrderId !== null) {

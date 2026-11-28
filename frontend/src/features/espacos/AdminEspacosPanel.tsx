@@ -41,6 +41,7 @@ import {
   maisDuasHoras,
   somarDias,
 } from './espacosUtils'
+import { useChatAcaoConfirmada } from '../../utils/chatEvents'
 import './espacos.css'
 
 const VAZIO: EspacoPayload = {
@@ -110,6 +111,7 @@ export function AdminEspacosPanel({ onTotalChange }: AdminEspacosPanelProps) {
     try {
       const lista = await espacosService.listarEspacos()
       setEspacos(lista)
+      setAgendaDe((atual) => (atual ? lista.find((e) => e.id === atual.id) ?? atual : null))
       onTotalChange?.(lista.length)
       setErro('')
     } catch (e) {
@@ -140,6 +142,13 @@ export function AdminEspacosPanel({ onTotalChange }: AdminEspacosPanelProps) {
   useEffect(() => {
     if (agendaDe) void carregarAgenda(agendaDe, dataAgenda)
   }, [agendaDe, dataAgenda, carregarAgenda])
+
+  useChatAcaoConfirmada(['espacos', 'reservas'], () => {
+    void carregar()
+    if (agendaDe) {
+      void carregarAgenda(agendaDe, dataAgenda)
+    }
+  })
 
   // ADMIN: cria os espaços de exemplo que ainda não existem (por nome) e seus blocos, usando a própria API.
   async function criarExemplos() {

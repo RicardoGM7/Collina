@@ -6,6 +6,7 @@ import br.ufs.dcomp.collina.chat.dto.ResultadoAcaoDTO;
 import br.ufs.dcomp.collina.chat.service.ChatService;
 import br.ufs.dcomp.collina.model.auth.UsuarioAutenticado;
 import jakarta.validation.Valid;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @RestController
 @RequestMapping("/api/chat")
@@ -34,13 +36,25 @@ public class ChatController {
             @RequestBody @Valid ChatRequestDTO request,
             @AuthenticationPrincipal UsuarioAutenticado usuario) {
 
-        var resultado = chatService.responder(request.mensagem(), request.conversaId(), usuario);
+        var resultado = chatService.responder(request.mensagem(), request.conversaId(), usuario, request.paginaAtual());
         return ResponseEntity.ok(new ChatResponseDTO(
                 resultado.resposta(),
                 resultado.conversaId(),
                 resultado.erro(),
                 resultado.acoesPendentes()
         ));
+    }
+
+    /**
+     * Endpoint de streaming em tempo real (SSE) da Carollina AI.
+     * Emite eventos 'start', 'chunk', 'done' e 'error' conforme os tokens chegam do Gemini.
+     */
+    @PostMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter conversarStream(
+            @RequestBody @Valid ChatRequestDTO request,
+            @AuthenticationPrincipal UsuarioAutenticado usuario) {
+
+        return chatService.responderStream(request.mensagem(), request.conversaId(), usuario, request.paginaAtual());
     }
 
     /**

@@ -243,6 +243,25 @@ public class ReservaService {
         return listarDoTitular(associadoId);
     }
 
+    @Transactional(readOnly = true)
+    public ReservaResponseDTO buscarPorId(Integer reservaId) {
+        Reserva reserva = reservaRepository.findById(reservaId)
+                .orElseThrow(() -> new ResourceNotFoundException("Reserva não encontrada."));
+        return new ReservaResponseDTO(reserva);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ReservaResponseDTO> listarConfirmadasPorData(LocalDate data) {
+        if (data == null) {
+            throw new IllegalArgumentException("A data é obrigatória (formato AAAA-MM-DD).");
+        }
+        return reservaRepository.findByDataUsoAndStatus(data, StatusReservaEnum.CONFIRMADA).stream()
+                .sorted(Comparator.comparing((Reserva r) -> r.getEspaco().getNome())
+                        .thenComparing(r -> r.getBloco().getHoraInicio()))
+                .map(ReservaResponseDTO::new)
+                .toList();
+    }
+
     private List<ReservaResponseDTO> listarDoTitular(Integer titularId) {
         return reservaRepository.findByTitularId(titularId).stream()
                 .sorted(Comparator.comparing(Reserva::getDataUso).reversed()

@@ -153,6 +153,11 @@ public class EspacoService {
         return new BlocoResponseDTO(blocoRepository.save(bloco));
     }
 
+    @Transactional(readOnly = true)
+    public boolean blocoPossuiReservas(Integer blocoId) {
+        return blocoId != null && reservaRepository.existsByBlocoId(blocoId);
+    }
+
     @Transactional
     public void removerBloco(Integer espacoId, Integer blocoId) {
         espacoRepository.findWithLockById(espacoId)

@@ -19,6 +19,7 @@ import { HOME_POR_PERFIL } from '../../types/user'
 import { AdminEspacosPanel } from './AdminEspacosPanel'
 import { CancelarReservaModal } from './CancelarReservaModal'
 import { STATUS_RESERVA_LABEL, hojeISO, partesDaData, podeCancelar, rotuloConvidados } from './espacosUtils'
+import { useChatAcaoConfirmada } from '../../utils/chatEvents'
 import './espacos.css'
 
 type AbaAdminReservas = 'reservas' | 'espacos'
@@ -70,6 +71,10 @@ export function AdminReservasPage({ abaInicial = 'reservas' }: AdminReservasPage
   useEffect(() => {
     void carregar()
   }, [carregar])
+
+  useChatAcaoConfirmada(['reservas'], () => {
+    void carregar()
+  })
 
   const titular = associados.find((a) => String(a.id) === associadoId) ?? null
   const ehProxima = (r: Reserva) => r.status === 'CONFIRMADA' && r.dataUso >= hoje
