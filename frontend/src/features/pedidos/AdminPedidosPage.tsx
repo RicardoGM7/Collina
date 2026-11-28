@@ -13,6 +13,7 @@ import {
 import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { Modal } from '../../components/Modal/Modal'
+import { useAuth } from '../../context/AuthContext'
 import { getApiErrorMessage } from '../../services/api'
 import { estoqueService, type EstoqueDTO } from '../../services/estoqueService'
 import {
@@ -23,6 +24,7 @@ import {
   type PedidoStatusDTO,
 } from '../../services/pedidosService'
 import { produtosService } from '../../services/produtosService'
+import { HOME_POR_PERFIL } from '../../types/user'
 import {
   formatCurrency,
   formatDateFull,
@@ -85,6 +87,10 @@ const ORDERS_PER_PAGE = 6
 const DEFAULT_CUSTOMER_LABEL = 'Balcão / Não vinculado'
 
 export function AdminPedidosPage() {
+  const { usuario } = useAuth()
+  const home = usuario ? HOME_POR_PERFIL[usuario.perfil] : '/admin'
+  const ehAdmin = usuario?.perfil === 'ADMIN'
+
   const [orders, setOrders] = useState<PedidoDTO[]>([])
   const [allOrdersForKpi, setAllOrdersForKpi] = useState<PedidoDTO[]>([])
   const [catalog, setCatalog] = useState<CatalogProduct[]>([])
@@ -533,13 +539,13 @@ export function AdminPedidosPage() {
     <div className="admin-pedidos-page">
       {/* 1. Barra superior: Voltar ao Início + Breadcrumb */}
       <div className="pedidos-breadcrumb-bar">
-        <Link to="/admin" className="pedidos-btn-back">
+        <Link to={home} className="pedidos-btn-back">
           <ChevronLeft size={14} strokeWidth={2.5} />
-          <span>Voltar ao Início</span>
+          <span>{ehAdmin ? 'Voltar ao Início' : 'Voltar ao Estoque'}</span>
         </Link>
 
         <div className="pedidos-breadcrumb-trail">
-          <span>Visão geral</span>
+          <span>{ehAdmin ? 'Visão geral' : 'Estoque'}</span>
           <ChevronRight size={14} />
           <span className="pedidos-breadcrumb-active">Pedidos</span>
         </div>
