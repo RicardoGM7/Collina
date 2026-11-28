@@ -6,6 +6,7 @@ import br.ufs.dcomp.collina.dto.estoque.PedidoResponseDTO;
 import br.ufs.dcomp.collina.exception.ResourceNotFoundException;
 import br.ufs.dcomp.collina.model.estoque.*;
 import br.ufs.dcomp.collina.repository.estoque.*;
+import br.ufs.dcomp.collina.service.financeiro.MovimentacaoFinanceiraService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,6 +15,8 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.*;
 
 @Service
@@ -39,6 +42,10 @@ public class PedidoService {
 
     @Autowired
     private PagamentoPedidoRepository pagamentoPedidoRepository;
+
+    // Integração com o módulo financeiro
+    @Autowired
+    private MovimentacaoFinanceiraService movimentacaoService;
 
     // ==========================================
     // 1. Ciclo de Vida do Pedido
@@ -434,6 +441,12 @@ public class PedidoService {
         pedido.setStatus(StatusTransacaoEnum.PAGO);
         pedido.setPagamentoPedido(pagamentoSalvo);
         pedidoRepository.save(pedido);
+
+        // Fase 4: Entrada financeira automática no caixa do clube (RF-F18)
+        movimentacaoService.registrarEntradaDePedido(
+            pedido.getId(),
+            totalCalculado,
+            LocalDateTime.ofInstant(pagamentoSalvo.getData(), ZoneId.systemDefault()));
 
         return new PagamentoPedidoResponseDTO(pagamentoSalvo);
     }
