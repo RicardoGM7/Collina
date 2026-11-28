@@ -225,9 +225,12 @@ public class AdminEstoqueChatTools {
 
             for (MovimentacaoEstoqueResponseDTO m : recortado) {
                 String dataFmt = formatarDataHora(m.data());
+                String resp = (m.responsavelNome() != null && !m.responsavelNome().isBlank())
+                        ? " | Responsável: " + m.responsavelNome()
+                        : "";
                 String obs = (m.observacao() != null && !m.observacao().isBlank()) ? " | Obs: " + m.observacao() : "";
-                sb.append(String.format("- #%d | %s | %s | Qtd: %d un%s\n",
-                        m.id(), dataFmt, m.tipo(), m.quantidade(), obs));
+                sb.append(String.format("- #%d | %s | %s | Qtd: %d un%s%s\n",
+                        m.id(), dataFmt, m.tipo(), m.quantidade(), resp, obs));
             }
             return sb.toString().trim();
         } catch (Exception e) {

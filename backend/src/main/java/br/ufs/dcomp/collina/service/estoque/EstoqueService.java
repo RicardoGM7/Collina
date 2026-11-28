@@ -4,12 +4,17 @@ import br.ufs.dcomp.collina.dto.estoque.EstoqueResponseDTO;
 import br.ufs.dcomp.collina.dto.estoque.MovimentacaoEstoqueRequestDTO;
 import br.ufs.dcomp.collina.dto.estoque.MovimentacaoEstoqueResponseDTO;
 import br.ufs.dcomp.collina.exception.ResourceNotFoundException;
+import br.ufs.dcomp.collina.model.auth.Usuario;
+import br.ufs.dcomp.collina.model.auth.UsuarioAutenticado;
 import br.ufs.dcomp.collina.model.estoque.Estoque;
 import br.ufs.dcomp.collina.model.estoque.MovimentacaoEstoque;
 import br.ufs.dcomp.collina.model.estoque.MovimentacaoEstoqueEnum;
+import br.ufs.dcomp.collina.repository.auth.UsuarioRepository;
 import br.ufs.dcomp.collina.repository.estoque.EstoqueRepository;
 import br.ufs.dcomp.collina.repository.estoque.MovimentacaoEstoqueRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +29,9 @@ public class EstoqueService {
 
     @Autowired
     private MovimentacaoEstoqueRepository movimentacaoEstoqueRepository;
+
+    @Autowired
+    private UsuarioRepository usuarioRepository;
 
     // ==========================================
     // 1. Operações de Saldo de Estoque
@@ -143,12 +151,27 @@ public class EstoqueService {
         mov.setData(Instant.now());
         mov.setTipo(dto.tipo());
         mov.setQuantidade(dto.quantidade());
+        mov.setResponsavel(resolverResponsavelAutenticado());
         mov.setObservacao(dto.observacao());
         mov.setEstoque(estoque);
 
         MovimentacaoEstoque movSalva = movimentacaoEstoqueRepository.save(mov);
 
         return new MovimentacaoEstoqueResponseDTO(movSalva);
+    }
+
+    private Usuario resolverResponsavelAutenticado() {
+        if (usuarioRepository == null) {
+            return null;
+        }
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !(auth.getPrincipal() instanceof UsuarioAutenticado autenticado)) {
+            return null;
+        }
+        if (autenticado.uid() == null || autenticado.uid().isBlank()) {
+            return null;
+        }
+        return usuarioRepository.findByFirebaseUid(autenticado.uid()).orElse(null);
     }
 
     @Transactional(readOnly = true)

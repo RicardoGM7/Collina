@@ -22,6 +22,9 @@ export interface MovimentacaoEstoqueDTO {
   tipo: MovimentacaoTipo
   quantidade: number
   observacao: string | null
+  responsavelId?: number | null
+  responsavelNome?: string | null
+  responsavelEmail?: string | null
 }
 
 export interface MovimentacaoPayload {

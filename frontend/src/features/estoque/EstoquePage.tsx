@@ -248,7 +248,9 @@ export function EstoquePage() {
       const matchesQuery =
         !q ||
         (m.nomeProduto ?? '').toLowerCase().includes(q) ||
-        (m.observacao ?? '').toLowerCase().includes(q)
+        (m.observacao ?? '').toLowerCase().includes(q) ||
+        (m.responsavelNome ?? '').toLowerCase().includes(q) ||
+        (m.responsavelEmail ?? '').toLowerCase().includes(q)
       const matchesPeriod =
         histPeriod === 'all' ||
         (histPeriod === 'today' && isWithinDays(m.data, 0)) ||
@@ -905,7 +907,7 @@ export function EstoquePage() {
               <input
                 type="text"
                 className="hist-search-input"
-                placeholder="Buscar por produto ou observação..."
+                placeholder="Buscar por produto, responsável ou observação..."
                 value={histSearch}
                 onChange={(e) => {
                   setHistSearch(e.target.value)
@@ -1011,6 +1013,14 @@ export function EstoquePage() {
                         <span className="hist-date">
                           {formatDateShort(mov.data)}
                         </span>
+                        {mov.responsavelNome && (
+                          <span
+                            className="hist-resp"
+                            title={mov.responsavelEmail ?? undefined}
+                          >
+                            • Por: {mov.responsavelNome}
+                          </span>
+                        )}
                       </div>
                       {mov.observacao && (
                         <span className="hist-obs">Obs: {mov.observacao}</span>
@@ -1676,6 +1686,14 @@ export function EstoquePage() {
                       <span className="hist-date">
                         {formatDateShort(mov.data)}
                       </span>
+                      {mov.responsavelNome && (
+                        <span
+                          className="hist-resp"
+                          title={mov.responsavelEmail ?? undefined}
+                        >
+                          • Por: {mov.responsavelNome}
+                        </span>
+                      )}
                     </div>
                     {mov.observacao && (
                       <span className="hist-obs">Obs: {mov.observacao}</span>

@@ -691,6 +691,12 @@
   color: #94A3B8;
 }
 
+.hist-resp {
+  font-size: 11.5px;
+  color: #64748B;
+  font-weight: 500;
+}
+
 .hist-obs {
   font-size: 11.5px;
   color: #475569;

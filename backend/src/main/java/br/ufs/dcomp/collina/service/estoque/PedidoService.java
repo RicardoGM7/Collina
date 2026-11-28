@@ -14,6 +14,8 @@ import br.ufs.dcomp.collina.repository.auth.UsuarioRepository;
 import br.ufs.dcomp.collina.repository.estoque.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -478,6 +480,7 @@ public class PedidoService {
         }
 
         // FASE 2: Baixa do estoque e registro de auditoria
+        Usuario responsavel = resolverResponsavelAutenticado();
         for (Map.Entry<Integer, Integer> entry : quantidadesTotaisPorProduto.entrySet()) {
             Integer produtoId = entry.getKey();
             Integer qtdBaixada = entry.getValue();
@@ -491,6 +494,7 @@ public class PedidoService {
             mov.setData(Instant.now());
             mov.setTipo(MovimentacaoEstoqueEnum.VENDA);
             mov.setQuantidade(qtdBaixada);
+            mov.setResponsavel(responsavel);
             mov.setObservacao("Venda confirmada no Pedido #" + pedido.getId());
             mov.setEstoque(estoque);
             movimentacaoEstoqueRepository.save(mov);
@@ -521,5 +525,19 @@ public class PedidoService {
                 .orElseThrow(() -> new ResourceNotFoundException("Nenhum pagamento encontrado para o pedido ID: " + pedidoId));
 
         return new PagamentoPedidoResponseDTO(pagamento);
+    }
+
+    private Usuario resolverResponsavelAutenticado() {
+        if (usuarioRepository == null) {
+            return null;
+        }
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !(auth.getPrincipal() instanceof UsuarioAutenticado autenticado)) {
+            return null;
+        }
+        if (autenticado.uid() == null || autenticado.uid().isBlank()) {
+            return null;
+        }
+        return usuarioRepository.findByFirebaseUid(autenticado.uid()).orElse(null);
     }
 }
