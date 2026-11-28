@@ -206,7 +206,7 @@ public class AdminCadastrosChatTools {
     // 2. Dependentes e Auditoria de Idade (Somente Leitura)
     // ==========================================
 
-    @Tool(description = "Lista os dependentes vinculados a um associado titular (por ID, CPF ou nome), com filtro opcional de status (ATIVO ou INATIVO), parentesco, idade atual, cota restante no plano e alertas da regra de 21 anos. Somente leitura.")
+    @Tool(description = "Lista os dependentes vinculados a um associado titular (por ID, CPF ou nome), com filtro opcional de status (ATIVO ou INATIVO), idade atual, cota restante no plano e alertas da regra de 21 anos. Somente leitura.")
     public String listarDependentesAssociado(
             @ToolParam(description = "ID numérico, CPF ou nome do associado titular") String associado,
             @ToolParam(required = false, description = "Filtro opcional de status do vínculo: ATIVO ou INATIVO") String status) {
@@ -319,10 +319,9 @@ public class AdminCadastrosChatTools {
                 for (AlertaIdade a : vencidos) {
                     VinculoDependenciaResponseDTO v = a.vinculo();
                     String titularNome = nomesTitulares.getOrDefault(v.titularId(), "Associado #" + v.titularId());
-                    sb.append(String.format("- Vínculo #%d | %s (%s) | Titular: %s (#%d) | Completou 21 anos em %s (%d dia(s) atrás)\n",
+                    sb.append(String.format("- Vínculo #%d | %s | Titular: %s (#%d) | Completou 21 anos em %s (%d dia(s) atrás)\n",
                             v.id(),
                             v.dependente().nome(),
-                            v.parentesco(),
                             titularNome,
                             v.titularId(),
                             formatarData(a.data21Anos()),
@@ -339,10 +338,9 @@ public class AdminCadastrosChatTools {
                 for (AlertaIdade a : proximos) {
                     VinculoDependenciaResponseDTO v = a.vinculo();
                     String titularNome = nomesTitulares.getOrDefault(v.titularId(), "Associado #" + v.titularId());
-                    sb.append(String.format("- Vínculo #%d | %s (%s) | Titular: %s (#%d) | Completa 21 anos em %s (em %d dia(s))\n",
+                    sb.append(String.format("- Vínculo #%d | %s | Titular: %s (#%d) | Completa 21 anos em %s (em %d dia(s))\n",
                             v.id(),
                             v.dependente().nome(),
-                            v.parentesco(),
                             titularNome,
                             v.titularId(),
                             formatarData(a.data21Anos()),
@@ -581,10 +579,9 @@ public class AdminCadastrosChatTools {
         LocalDate nasc = v.dependente() != null ? v.dependente().dataNascimento() : null;
         int idade = nasc != null ? Period.between(nasc, hoje).getYears() : -1;
 
-        sb.append(String.format("- Vínculo #%d | %s | Parentesco: %s | Nascimento: %s (%s) | Status: %s",
+        sb.append(String.format("- Vínculo #%d | %s | Nascimento: %s (%s) | Status: %s",
                 v.id(),
                 nomeDep,
-                v.parentesco() != null ? v.parentesco() : "-",
                 formatarData(nasc),
                 formatarIdade(nasc, hoje),
                 v.status()));

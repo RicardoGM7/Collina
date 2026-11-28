@@ -21,7 +21,8 @@ export const api = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 15000,
+  // 60s para tolerar cold start do back-end em planos gratuitos (ex.: Render)
+  timeout: 60000,
 })
 
 export const API_ACTIVITY_EVENT = 'collina:api-activity'
@@ -70,7 +71,7 @@ export function getApiErrorMessage(
     }
 
     if (error.code === 'ERR_NETWORK' || !error.response) {
-      return 'Não foi possível conectar ao servidor. Verifique se o backend está rodando na porta 8080.'
+      return 'Não foi possível conectar ao servidor. Se o servidor estiver acordando, aguarde alguns segundos e tente novamente.'
     }
   }
 

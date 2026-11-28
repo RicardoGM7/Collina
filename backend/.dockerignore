@@ -1,0 +1,13 @@
+target/
+secrets/
+.git/
+.gitignore
+.idea/
+.vscode/
+.mvn/
+*.log
+.env
+.env.*
+firebase-service-account*.json
+*-firebase-adminsdk-*.json
+serviceAccount*.json

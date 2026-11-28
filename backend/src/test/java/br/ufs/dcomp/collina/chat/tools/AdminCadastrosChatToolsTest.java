@@ -130,11 +130,11 @@ class AdminCadastrosChatToolsTest {
         when(vinculoDependenciaService.listarPorTitular(7, null)).thenReturn(List.of(
                 new VinculoDependenciaResponseDTO(
                         11, 7, new PessoaResponseDTO(20, "Lucas Pereira", "99988877766", LocalDate.of(2014, 3, 1)),
-                        "Filho", LocalDate.of(2025, 1, 10), null, StatusVinculoEnum.ATIVO, null
+                        LocalDate.of(2025, 1, 10), null, StatusVinculoEnum.ATIVO, null
                 ),
                 new VinculoDependenciaResponseDTO(
                         12, 7, new PessoaResponseDTO(21, "Ana Pereira", "88877766655", LocalDate.of(2004, 2, 1)),
-                        "Filha", LocalDate.of(2024, 1, 10), LocalDate.of(2025, 2, 1),
+                        LocalDate.of(2024, 1, 10), LocalDate.of(2025, 2, 1),
                         StatusVinculoEnum.INATIVO, MotivoInativacaoVinculoEnum.IDADE
                 )
         ));
@@ -166,17 +166,17 @@ class AdminCadastrosChatToolsTest {
                 // Já completou 21 anos em 18/11/2026 (10 dias atrás)
                 new VinculoDependenciaResponseDTO(
                         31, 1, new PessoaResponseDTO(31, "Pedro Mendes", "10020030040", LocalDate.of(2005, 11, 18)),
-                        "Filho", LocalDate.of(2023, 1, 1), null, StatusVinculoEnum.ATIVO, null
+                        LocalDate.of(2023, 1, 1), null, StatusVinculoEnum.ATIVO, null
                 ),
                 // Completa 21 anos em 13/12/2026 (em 15 dias)
                 new VinculoDependenciaResponseDTO(
                         32, 1, new PessoaResponseDTO(32, "Sofia Mendes", "20030040050", LocalDate.of(2005, 12, 13)),
-                        "Filha", LocalDate.of(2023, 1, 1), null, StatusVinculoEnum.ATIVO, null
+                        LocalDate.of(2023, 1, 1), null, StatusVinculoEnum.ATIVO, null
                 ),
                 // Criança de 10 anos -> não deve aparecer
                 new VinculoDependenciaResponseDTO(
                         33, 1, new PessoaResponseDTO(33, "Enzo Mendes", "30040050060", LocalDate.of(2016, 6, 1)),
-                        "Filho", LocalDate.of(2023, 1, 1), null, StatusVinculoEnum.ATIVO, null
+                        LocalDate.of(2023, 1, 1), null, StatusVinculoEnum.ATIVO, null
                 )
         ));
 

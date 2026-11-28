@@ -9,6 +9,8 @@
 .fin-btn-back:active { transform: scale(0.98); }
 .fin-breadcrumb { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #64748B; font-weight: 500; }
 .fin-breadcrumb-ativo { color: #0B1724; font-weight: 700; }
+.fin-panel-header h1 { margin: 0 0 4px; font-size: 24px; font-weight: 800; color: #0B1F33; }
+.fin-panel-header p { margin: 0; font-size: 14px; color: #64748B; }
 
 .fin-aviso { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-radius: 12px; background-color: #FFF1F2; border: 1px solid #FECDD3; color: #991B1B; font-size: 13px; font-weight: 600; }
 .fin-link { background: none; border: none; color: #991B1B; font-weight: 700; text-decoration: underline; cursor: pointer; font-size: 13px; }

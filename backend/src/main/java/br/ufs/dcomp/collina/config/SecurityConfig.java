@@ -23,6 +23,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 
 @Configuration
@@ -94,10 +95,6 @@ public class SecurityConfig {
                         .hasAnyRole("ADMIN", "RECEPCAO", "FINANCEIRO")
                         .requestMatchers("/api/associados/**", "/api/dependentes/**").hasAnyRole("ADMIN", "RECEPCAO")
 
-                        // Assistente IA (Carollina AI): foco inicial no perfil ADMIN.
-                        // Quando as permissões de ASSOCIADO e demais perfis forem definidas, expandir esta regra.
-                        .requestMatchers("/api/chat/**").hasRole("ADMIN")
-
                         // Módulo financeiro e mensalidades: permissões granulares por operação
                         // 1. Iniciar cobrança via gateway para sua mensalidade: ASSOCIADO (e ADMIN)
                         .requestMatchers(HttpMethod.POST, "/api/mensalidades/*/cobrancas").hasAnyRole("ASSOCIADO", "ADMIN")
@@ -130,6 +127,32 @@ public class SecurityConfig {
                         // Consulta de reservas por associado: recepção e administrador
                         .requestMatchers("/api/reservas/**").hasAnyRole("ADMIN", "RECEPCAO")
 
+                        // Assistente IA (Carollina AI): foco inicial no perfil ADMIN.
+                        // Quando as permissões de ASSOCIADO e demais perfis forem definidas, expandir esta regra.
+                        .requestMatchers("/api/chat/**").hasRole("ADMIN")
+
+                        // Módulo de funcionários e escalas:
+                        // 1. Ações de escrita exclusivas do Administrador:
+                        //    - Cadastrar e alterar funcionário (POST /api/funcionarios, PUT /api/funcionarios/**)
+                        //    - Cadastrar e encerrar contratos (POST /api/funcionarios/contratos, PATCH /api/funcionarios/contratos/**)
+                        //    - Cadastrar afastamento (POST /api/rh/afastamentos)
+                        .requestMatchers(HttpMethod.POST, "/api/funcionarios", "/api/funcionarios/contratos", "/api/rh/afastamentos").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/funcionarios/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/funcionarios/contratos/**").hasRole("ADMIN")
+
+                        // 2. Ações de alocação e atualização de status permitidas para ADMIN e ESCALA_RH:
+                        //    - Alocar funcionário em turno e validar alocação
+                        //    - Atualizar status de alocação e cancelar
+                        .requestMatchers(HttpMethod.POST, "/api/escalas/alocacoes", "/api/escalas/alocacoes/validar").hasAnyRole("ADMIN", "ESCALA_RH")
+                        .requestMatchers(HttpMethod.PATCH, "/api/escalas/alocacoes/**").hasAnyRole("ADMIN", "ESCALA_RH")
+                        .requestMatchers(HttpMethod.DELETE, "/api/escalas/alocacoes/**").hasAnyRole("ADMIN", "ESCALA_RH")
+
+                        // 3. Consultas gerais de funcionários, escalas, turnos e RH: permitidas para ADMIN e ESCALA_RH
+                        .requestMatchers(HttpMethod.GET, "/api/funcionarios/**", "/api/escalas/**", "/api/turnos/**", "/api/rh/**").hasAnyRole("ADMIN", "ESCALA_RH")
+
+                        // 4. Demais operações de escrita (criação de escalas, turnos, férias, etc.): restritas a ADMIN
+                        .requestMatchers("/api/funcionarios/**", "/api/escalas/**", "/api/turnos/**", "/api/rh/**").hasRole("ADMIN")
+
                         // Qualquer outra rota exige login. Novos módulos: adicione a regra de perfil acima desta linha.
                         .anyRequest().authenticated()
                 )
@@ -140,8 +163,13 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource(
             @Value("${collina.cors.allowed-origins:http://localhost:5173}") String[] origensPermitidas) {
         CorsConfiguration configuration = new CorsConfiguration();
-        // Origens do front-end (collina.cors.allowed-origins)
-        configuration.setAllowedOrigins(List.of(origensPermitidas));
+        // Origens do front-end (collina.cors.allowed-origins), removendo espaços e barras finais acidentais
+        List<String> origensNormalizadas = Arrays.stream(origensPermitidas)
+                .map(String::trim)
+                .map(origem -> origem.replaceAll("/+$", ""))
+                .filter(origem -> !origem.isEmpty())
+                .toList();
+        configuration.setAllowedOrigins(origensNormalizadas);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setAllowCredentials(true);

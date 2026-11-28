@@ -57,6 +57,7 @@ function somar(lista: MovimentacaoResponse[], tipo: TipoMovimentacao): number {
 export function FinanceiroPage() {
   const { usuario } = useAuth()
   const home = usuario ? HOME_POR_PERFIL[usuario.perfil] : '/'
+  const mostrarVoltar = home !== '/financeiro'
 
   // Dados do painel
   const [saldo, setSaldo] = useState<SaldoResponse | null>(null)
@@ -176,17 +177,24 @@ export function FinanceiroPage() {
 
   return (
     <div className="fin-page">
-      <div className="fin-breadcrumb-bar">
-        <Link to={home} className="fin-btn-back">
-          <ChevronLeft size={14} color="#2BB673" strokeWidth={2.8} />
-          <span>Voltar ao Início</span>
-        </Link>
-        <div className="fin-breadcrumb">
-          <span>Visão geral</span>
-          <ChevronRight size={14} color="#94A3B8" />
-          <span className="fin-breadcrumb-ativo">Financeiro</span>
+      {mostrarVoltar ? (
+        <div className="fin-breadcrumb-bar">
+          <Link to={home} className="fin-btn-back">
+            <ChevronLeft size={14} color="#2BB673" strokeWidth={2.8} />
+            <span>Voltar ao Início</span>
+          </Link>
+          <div className="fin-breadcrumb">
+            <span>Visão geral</span>
+            <ChevronRight size={14} color="#94A3B8" />
+            <span className="fin-breadcrumb-ativo">Financeiro</span>
+          </div>
         </div>
-      </div>
+      ) : (
+        <header className="fin-panel-header">
+          <h1>Painel Financeiro</h1>
+          <p>Acompanhe o saldo do clube, movimentações, solicitações de gasto e mensalidades.</p>
+        </header>
+      )}
 
       {erroCarga && !carregando && (
         <div className="fin-aviso" role="alert">
