@@ -22,6 +22,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 
 @Configuration
@@ -159,8 +160,13 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource(
             @Value("${collina.cors.allowed-origins:http://localhost:5173}") String[] origensPermitidas) {
         CorsConfiguration configuration = new CorsConfiguration();
-        // Origens do front-end (collina.cors.allowed-origins)
-        configuration.setAllowedOrigins(List.of(origensPermitidas));
+        // Origens do front-end (collina.cors.allowed-origins), removendo espaços e barras finais acidentais
+        List<String> origensNormalizadas = Arrays.stream(origensPermitidas)
+                .map(String::trim)
+                .map(origem -> origem.replaceAll("/+$", ""))
+                .filter(origem -> !origem.isEmpty())
+                .toList();
+        configuration.setAllowedOrigins(origensNormalizadas);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setAllowCredentials(true);

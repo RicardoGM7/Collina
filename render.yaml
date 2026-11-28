@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: collina-api
+    runtime: docker
+    rootDir: backend
+    plan: free
+    healthCheckPath: /api/planos
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_POOL_MAX_SIZE
+        value: "5"
+      - key: JPA_SHOW_SQL
+        value: "false"
+      - key: JPA_FORMAT_SQL
+        value: "false"
+      - key: FIREBASE_CREDENTIALS_PATH
+        value: /etc/secrets/firebase.json
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: COLLINA_ADMIN_EMAILS
+        sync: false
+      - key: COLLINA_CORS_ORIGINS
+        sync: false
+      - key: COLLINA_RESERVAS_MAX_DIAS
+        value: "7"
