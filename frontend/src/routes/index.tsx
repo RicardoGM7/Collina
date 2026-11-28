@@ -1,4 +1,4 @@
-import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { MainLayout } from '../components/Layout/MainLayout'
 import { useAuth } from '../context/AuthContext'
 import { LoginPage } from '../features/auth/LoginPage'
@@ -23,26 +23,30 @@ import { ProtectedRoute, PublicOnlyRoute, RootRedirect } from './ProtectedRoute'
 
 function ModulePlaceholder({ title }: { title: string }) {
   const { usuario } = useAuth()
+  const { pathname } = useLocation()
   const home = usuario ? HOME_POR_PERFIL[usuario.perfil] : '/'
   const nomeHome = usuario ? PERFIL_LABEL[usuario.perfil] : 'início'
+  const mostrarVoltar = pathname !== home
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-      <Link
-        to={home}
-        style={{
-          alignSelf: 'flex-start',
-          padding: '8px 14px',
-          borderRadius: '12px',
-          backgroundColor: '#0B1F33',
-          color: '#FFFFFF',
-          fontSize: '12px',
-          fontWeight: 700,
-          textDecoration: 'none',
-        }}
-      >
-        ← Voltar ao painel ({nomeHome})
-      </Link>
+      {mostrarVoltar && (
+        <Link
+          to={home}
+          style={{
+            alignSelf: 'flex-start',
+            padding: '8px 14px',
+            borderRadius: '12px',
+            backgroundColor: '#0B1F33',
+            color: '#FFFFFF',
+            fontSize: '12px',
+            fontWeight: 700,
+            textDecoration: 'none',
+          }}
+        >
+          ← Voltar ao painel ({nomeHome})
+        </Link>
+      )}
       <h1 style={{ fontSize: '24px', fontWeight: 800, color: '#0B1F33' }}>
         {title}
       </h1>

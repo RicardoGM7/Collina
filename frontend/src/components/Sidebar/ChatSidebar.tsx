@@ -4,25 +4,245 @@ import {
   useState,
   type CSSProperties,
   type FormEvent,
+  type ReactNode,
   type TransitionEvent,
 } from 'react'
-import { ArrowRight, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react'
+import {
+  ArrowRight,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  RotateCcw,
+  ShieldAlert,
+  ShieldCheck,
+  Sparkles,
+  Square,
+  X,
+} from 'lucide-react'
+import { useLocation } from 'react-router-dom'
+import { useAuth } from '../../context/AuthContext'
+import { getApiErrorMessage } from '../../services/api'
+import { chatService, type AcaoPendenteDTO } from '../../services/chatService'
+import { emitirAcaoChatConfirmada } from '../../utils/chatEvents'
 import './ChatSidebar.css'
 
-const SUGGESTIONS = ['Resumo do mês', 'Reservas de hoje', 'Registrar saída']
+type StatusAcaoUi =
+  | 'PENDENTE'
+  | 'PROCESSANDO'
+  | 'CONFIRMADA'
+  | 'CANCELADA'
+  | 'EXPIRADA'
+  | 'ERRO'
+
+interface AcaoPendenteUi extends AcaoPendenteDTO {
+  status: StatusAcaoUi
+  resultado?: string
+}
+
+interface ChatMessage {
+  id: string
+  role: 'ai' | 'user'
+  text: string
+  isError?: boolean
+  isStreaming?: boolean
+  acoes?: AcaoPendenteUi[]
+}
+
+const SUGESTOES_PADRAO = [
+  'Qual o saldo do clube?',
+  'Agenda dos espaços hoje',
+  'Quais itens estão acabando?',
+  'Pedidos em aberto',
+]
+
+function obterSugestoesContextuais(pathname: string): string[] {
+  const rota = pathname.toLowerCase()
+
+  if (rota.includes('/financeiro') || rota.includes('/mensalidades')) {
+    return [
+      'Qual o saldo do clube?',
+      'Listar inadimplentes',
+      'Fechamento financeiro do mês',
+      'Solicitações de gasto pendentes',
+    ]
+  }
+
+  if (rota.includes('/estoque')) {
+    return [
+      'Quais itens estão acabando?',
+      'Valor total em estoque hoje',
+      'Ver catálogo completo de produtos',
+      'Últimas movimentações de estoque',
+    ]
+  }
+
+  if (rota.includes('/pedidos')) {
+    return [
+      'Pedidos em aberto',
+      'Pedidos de hoje',
+      'Ver cardápio disponível',
+      'Quais itens estão acabando?',
+    ]
+  }
+
+  if (rota.includes('/espacos') || rota.includes('/reservas')) {
+    return [
+      'Agenda dos espaços hoje',
+      'Listar todos os espaços',
+      'Quais espaços estão em manutenção?',
+      'Blocos de horário da quadra',
+    ]
+  }
+
+  if (rota.includes('/cadastros')) {
+    return [
+      'Quantos associados ativos temos?',
+      'Dependentes no limite de 21 anos',
+      'Listar planos do clube',
+      'Quem tem perfil ADMIN?',
+    ]
+  }
+
+  return SUGESTOES_PADRAO
+}
 
 function staggerStyle(index: number): CSSProperties {
   return { '--stagger-index': index } as CSSProperties
 }
 
+function criarMensagemInicial(nomeUsuario?: string | null): ChatMessage {
+  const primeiroNome = nomeUsuario?.trim().split(/\s+/)[0]
+  const saudacao = primeiroNome ? `Olá, ${primeiroNome}!` : 'Olá!'
+  return {
+    id: 'welcome',
+    role: 'ai',
+    text: `${saudacao} Sou a Carollina AI. Posso consultar financeiro, cadastros (associados, dependentes, planos e usuários), agenda de espaços e reservas (com ações rápidas), além de estoque, cardápio, produtos e pedidos. Como posso ajudar?`,
+  }
+}
+
+/**
+ * Renderiza formatação inline segura (sem innerHTML): **negrito**, *itálico* e `código`.
+ * Mantém estabilidade visual mesmo com marcações incompletas durante o streaming ao vivo.
+ */
+function renderInlineMarkdown(texto: string): ReactNode {
+  const partes = texto.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`|\*[^*\n]+\*)/g)
+  return partes.map((parte, idx) => {
+    if (parte.startsWith('**') && parte.endsWith('**') && parte.length > 4) {
+      return <strong key={idx}>{parte.slice(2, -2)}</strong>
+    }
+    if (parte.startsWith('`') && parte.endsWith('`') && parte.length > 2) {
+      return (
+        <code key={idx} className="chat-md-code">
+          {parte.slice(1, -1)}
+        </code>
+      )
+    }
+    if (parte.startsWith('*') && parte.endsWith('*') && parte.length > 2) {
+      return <em key={idx}>{parte.slice(1, -1)}</em>
+    }
+    return parte
+  })
+}
+
+/**
+ * Renderiza Markdown enxuto (títulos, listas com marcadores, negrito, itálico e código)
+ * mantendo o cursor de streaming colado inline na última linha renderizada.
+ */
+function renderFormattedText(text: string, showCursor = false): ReactNode {
+  const linhas = text.replace(/\r\n/g, '\n').split('\n')
+  const ultimoIndiceComConteudo = linhas.reduce(
+    (ultimo, linha, i) => (linha.trim().length > 0 ? i : ultimo),
+    -1,
+  )
+
+  return (
+    <div className="chat-md-content">
+      {linhas.map((linha, idx) => {
+        const anexarCursor =
+          showCursor &&
+          (idx === ultimoIndiceComConteudo ||
+            (ultimoIndiceComConteudo === -1 && idx === linhas.length - 1))
+        const cursor = anexarCursor ? (
+          <span className="chat-stream-cursor" aria-hidden="true" />
+        ) : null
+
+        if (!linha.trim()) {
+          return <div key={idx} className="chat-md-spacer" />
+        }
+
+        const headingMatch = linha.match(/^#{1,3}\s+(.+)$/)
+        if (headingMatch) {
+          return (
+            <div key={idx} className="chat-md-heading">
+              {renderInlineMarkdown(headingMatch[1])}
+              {cursor}
+            </div>
+          )
+        }
+
+        const bulletMatch = linha.match(/^\s*[-*•]\s+(.+)$/)
+        if (bulletMatch) {
+          return (
+            <div key={idx} className="chat-md-bullet">
+              <span className="chat-md-dot" aria-hidden="true">
+                •
+              </span>
+              <span>
+                {renderInlineMarkdown(bulletMatch[1])}
+                {cursor}
+              </span>
+            </div>
+          )
+        }
+
+        return (
+          <div key={idx} className="chat-md-line">
+            {renderInlineMarkdown(linha)}
+            {cursor}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 export function ChatSidebar() {
+  const { usuario } = useAuth()
+  const { pathname } = useLocation()
   const [isOpen, setIsOpen] = useState(true)
   const [isAnimating, setIsAnimating] = useState(false)
   const [input, setInput] = useState('')
+  const [conversaId, setConversaId] = useState<string | null>(null)
+  const [isLoading, setIsLoading] = useState(false)
+  const [messages, setMessages] = useState<ChatMessage[]>(() => [
+    criarMensagemInicial(usuario?.nome),
+  ])
 
   const sidebarRef = useRef<HTMLElement>(null)
   const minimizedRef = useRef<HTMLDivElement>(null)
+  const messagesEndRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
   const animTimerRef = useRef<number | null>(null)
+  const streamAbortRef = useRef<AbortController | null>(null)
+
+  const temMensagemStreaming = messages.some((m) => m.isStreaming)
+
+  // Reinicia a conversa ao trocar de usuário logado
+  useEffect(() => {
+    streamAbortRef.current?.abort()
+    streamAbortRef.current = null
+    setConversaId(null)
+    setMessages([criarMensagemInicial(usuario?.nome)])
+    setInput('')
+    setIsLoading(false)
+  }, [usuario?.uid, usuario?.nome])
+
+  // Rolagem automática para a última mensagem (instantânea durante streaming para evitar engasgos)
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({
+      behavior: temMensagemStreaming ? 'auto' : 'smooth',
+    })
+  }, [messages, isLoading, temMensagemStreaming])
 
   function handleToggle(nextOpen: boolean) {
     if (animTimerRef.current !== null) {
@@ -61,17 +281,290 @@ export function ChatSidebar() {
 
   useEffect(() => {
     return () => {
+      streamAbortRef.current?.abort()
+      streamAbortRef.current = null
       if (animTimerRef.current !== null) {
         window.clearTimeout(animTimerRef.current)
       }
     }
   }, [])
 
+  function handleStopGeneration() {
+    if (!streamAbortRef.current) return
+    streamAbortRef.current.abort()
+    streamAbortRef.current = null
+    setMessages((prev) =>
+      prev.map((msg) =>
+        msg.isStreaming
+          ? {
+              ...msg,
+              text: msg.text.trim()
+                ? `${msg.text}\n\n*(Resposta interrompida)*`
+                : '*(Resposta interrompida)*',
+              isStreaming: false,
+            }
+          : msg,
+      ),
+    )
+    setIsLoading(false)
+    window.setTimeout(() => {
+      inputRef.current?.focus()
+    }, 0)
+  }
+
+  function handleResetConversation() {
+    if (isLoading) return
+    if (conversaId) {
+      void chatService.limparConversa(conversaId).catch(() => undefined)
+    }
+    setConversaId(null)
+    setMessages([criarMensagemInicial(usuario?.nome)])
+    setInput('')
+    inputRef.current?.focus()
+  }
+
+  function atualizarEstadoAcao(
+    messageId: string,
+    acaoId: string,
+    patch: Partial<AcaoPendenteUi>,
+  ) {
+    setMessages((prev) =>
+      prev.map((msg) => {
+        if (msg.id !== messageId || !msg.acoes) return msg
+        return {
+          ...msg,
+          acoes: msg.acoes.map((a) =>
+            a.acaoId === acaoId ? { ...a, ...patch } : a,
+          ),
+        }
+      }),
+    )
+  }
+
+  async function handleDecisaoAcao(
+    messageId: string,
+    acaoId: string,
+    tituloAcao: string,
+    decisao: 'confirmar' | 'cancelar',
+  ) {
+    atualizarEstadoAcao(messageId, acaoId, { status: 'PROCESSANDO' })
+
+    try {
+      const res =
+        decisao === 'confirmar'
+          ? await chatService.confirmarAcao(acaoId)
+          : await chatService.cancelarAcao(acaoId)
+
+      const novoStatus: StatusAcaoUi =
+        res.status === 'CONFIRMADA'
+          ? 'CONFIRMADA'
+          : res.status === 'CANCELADA'
+            ? 'CANCELADA'
+            : res.status === 'EXPIRADA'
+              ? 'EXPIRADA'
+              : 'ERRO'
+
+      atualizarEstadoAcao(messageId, acaoId, {
+        status: novoStatus,
+        resultado: res.mensagem,
+      })
+
+      if (decisao === 'confirmar' && novoStatus === 'CONFIRMADA') {
+        emitirAcaoChatConfirmada(acaoId, tituloAcao)
+      }
+    } catch (error) {
+      const msgErro = getApiErrorMessage(
+        error,
+        'Não foi possível processar sua confirmação.',
+      )
+      atualizarEstadoAcao(messageId, acaoId, {
+        status: 'ERRO',
+        resultado: msgErro,
+      })
+    }
+  }
+
+  async function enviarMensagem(textoBruto: string) {
+    const texto = textoBruto.trim()
+    if (!texto || isLoading) return
+
+    const userMsg: ChatMessage = {
+      id: `user-${Date.now()}`,
+      role: 'user',
+      text: texto,
+    }
+
+    const aiMsgId = `ai-${Date.now() + 1}`
+    let bolhaCriada = false
+
+    const controller = new AbortController()
+    streamAbortRef.current = controller
+
+    setMessages((prev) => [...prev, userMsg])
+    setInput('')
+    setIsLoading(true)
+
+    try {
+      await chatService.enviarMensagemStream(
+        texto,
+        conversaId,
+        {
+          onStart: (novoConversaId) => {
+            if (novoConversaId) {
+              setConversaId(novoConversaId)
+            }
+          },
+          onChunk: (trecho) => {
+            if (!trecho) return
+            if (!bolhaCriada) {
+              bolhaCriada = true
+              setMessages((prev) => [
+                ...prev,
+                {
+                  id: aiMsgId,
+                  role: 'ai',
+                  text: trecho,
+                  isStreaming: true,
+                },
+              ])
+            } else {
+              setMessages((prev) =>
+                prev.map((msg) =>
+                  msg.id === aiMsgId
+                    ? { ...msg, text: msg.text + trecho }
+                    : msg,
+                ),
+              )
+            }
+          },
+          onDone: (resultado) => {
+            if (resultado.conversaId) {
+              setConversaId(resultado.conversaId)
+            }
+
+            const acoesUi: AcaoPendenteUi[] | undefined =
+              resultado.acoesPendentes && resultado.acoesPendentes.length > 0
+                ? resultado.acoesPendentes.map((a) => ({
+                    ...a,
+                    status: 'PENDENTE',
+                  }))
+                : undefined
+
+            if (bolhaCriada) {
+              setMessages((prev) =>
+                prev.map((msg) =>
+                  msg.id === aiMsgId
+                    ? {
+                        ...msg,
+                        isStreaming: false,
+                        isError: Boolean(resultado.erro),
+                        acoes: acoesUi,
+                      }
+                    : msg,
+                ),
+              )
+            } else if (acoesUi) {
+              bolhaCriada = true
+              setMessages((prev) => [
+                ...prev,
+                {
+                  id: aiMsgId,
+                  role: 'ai',
+                  text: 'Preparei a alteração abaixo. Revise os detalhes e clique em Confirmar ou Cancelar:',
+                  isStreaming: false,
+                  isError: Boolean(resultado.erro),
+                  acoes: acoesUi,
+                },
+              ])
+            }
+          },
+          onError: (mensagemErro, novoConversaId) => {
+            if (novoConversaId) {
+              setConversaId(novoConversaId)
+            }
+            if (bolhaCriada) {
+              setMessages((prev) =>
+                prev.map((msg) =>
+                  msg.id === aiMsgId
+                    ? {
+                        ...msg,
+                        text: mensagemErro,
+                        isError: true,
+                        isStreaming: false,
+                      }
+                    : msg,
+                ),
+              )
+            } else {
+              bolhaCriada = true
+              setMessages((prev) => [
+                ...prev,
+                {
+                  id: aiMsgId,
+                  role: 'ai',
+                  text: mensagemErro,
+                  isError: true,
+                  isStreaming: false,
+                },
+              ])
+            }
+          },
+        },
+        controller.signal,
+        pathname,
+      )
+    } catch (error) {
+      if (controller.signal.aborted) {
+        return
+      }
+      const mensagemErro =
+        error instanceof Error && error.message
+          ? error.message
+          : getApiErrorMessage(
+              error,
+              'Não foi possível obter resposta da Carollina AI no momento.',
+            )
+      if (bolhaCriada) {
+        setMessages((prev) =>
+          prev.map((msg) =>
+            msg.id === aiMsgId
+              ? {
+                  ...msg,
+                  text: mensagemErro,
+                  isError: true,
+                  isStreaming: false,
+                }
+              : msg,
+          ),
+        )
+      } else {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `err-${Date.now()}`,
+            role: 'ai',
+            text: mensagemErro,
+            isError: true,
+          },
+        ])
+      }
+    } finally {
+      if (streamAbortRef.current === controller) {
+        streamAbortRef.current = null
+      }
+      setIsLoading(false)
+      window.setTimeout(() => {
+        inputRef.current?.focus()
+      }, 0)
+    }
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!input.trim()) return
-    setInput('')
+    void enviarMensagem(input)
   }
+
+  const mostrarSugestoes = messages.length === 1 && !isLoading
 
   return (
     <>
@@ -106,7 +599,11 @@ export function ChatSidebar() {
             <span className="chat-name">Carollina AI</span>
             <span className="chat-status">
               <span className="chat-status-dot" />
-              Online
+              {isLoading
+                ? temMensagemStreaming
+                  ? 'Digitando...'
+                  : 'Pensando...'
+                : 'Online'}
             </span>
           </div>
         </div>
@@ -130,73 +627,230 @@ export function ChatSidebar() {
               <span className="chat-name">Carollina AI</span>
               <span className="chat-status">
                 <span className="chat-status-dot" />
-                Online
+                {isLoading
+                  ? temMensagemStreaming
+                    ? 'Digitando...'
+                    : 'Pensando...'
+                  : 'Online'}
               </span>
             </div>
           </div>
 
-          <button
-            type="button"
-            className="chat-collapse-btn"
-            aria-label="Fechar chat Carollina AI"
-            onClick={() => handleToggle(false)}
-            title="Minimizar"
-          >
-            <ChevronRight size={16} className="chat-arrow-icon" />
-          </button>
+          <div className="chat-header-actions">
+            {messages.length > 1 && (
+              <button
+                type="button"
+                className="chat-collapse-btn"
+                aria-label="Iniciar nova conversa"
+                onClick={handleResetConversation}
+                disabled={isLoading}
+                title="Nova conversa"
+              >
+                <RotateCcw size={14} />
+              </button>
+            )}
+
+            <button
+              type="button"
+              className="chat-collapse-btn"
+              aria-label="Fechar chat Carollina AI"
+              onClick={() => handleToggle(false)}
+              title="Minimizar"
+            >
+              <ChevronRight size={16} className="chat-arrow-icon" />
+            </button>
+          </div>
         </div>
 
         <div className="chat-messages">
-          <div
-            className="chat-bubble chat-bubble-ai chat-stagger-item"
-            style={staggerStyle(0)}
-          >
-            Olá! Posso consultar reservas, estoque e finanças, e registrar
-            movimentações. Como ajudo?
-          </div>
-
-          <div
-            className="chat-bubble chat-bubble-user chat-stagger-item"
-            style={staggerStyle(1)}
-          >
-            Quais itens estão acabando?
-          </div>
-
-          <div
-            className="chat-bubble chat-bubble-ai chat-stagger-item"
-            style={staggerStyle(2)}
-          >
-            2 itens estão abaixo do mínimo: <strong>Boia de piscina</strong> (4
-            de 5) e <strong>Bolas de basquete</strong> (1 de 3). Quer registrar
-            uma entrada?
-          </div>
-
-          <div className="chat-suggestions">
-            {SUGGESTIONS.map((item, idx) => (
-              <button
-                key={item}
-                type="button"
-                className="chat-chip chat-stagger-item"
-                style={staggerStyle(3 + idx)}
+          {messages.map((msg, idx) => (
+            <div key={msg.id} className="chat-message-group">
+              <div
+                className={`chat-bubble ${
+                  msg.role === 'user' ? 'chat-bubble-user' : 'chat-bubble-ai'
+                } ${msg.isError ? 'chat-bubble-error' : ''} chat-stagger-item`}
+                style={staggerStyle(Math.min(idx, 5))}
               >
-                {item}
-              </button>
-            ))}
-          </div>
+                {msg.role === 'ai'
+                  ? renderFormattedText(msg.text, Boolean(msg.isStreaming))
+                  : msg.text}
+              </div>
+
+              {msg.acoes && msg.acoes.length > 0 && (
+                <div className="chat-actions-stack">
+                  {msg.acoes.map((acao) => (
+                    <div
+                      key={acao.acaoId}
+                      className={`chat-action-card ${
+                        acao.critica ? 'chat-action-card--critica' : ''
+                      } chat-action-card--${acao.status.toLowerCase()}`}
+                    >
+                      <div className="chat-action-header">
+                        <span className="chat-action-title">
+                          {acao.critica ? (
+                            <ShieldAlert size={14} />
+                          ) : (
+                            <ShieldCheck size={14} />
+                          )}
+                          {acao.titulo}
+                        </span>
+
+                        {acao.status !== 'PENDENTE' &&
+                          acao.status !== 'PROCESSANDO' && (
+                            <span
+                              className={`chat-action-badge chat-action-badge--${acao.status.toLowerCase()}`}
+                            >
+                              {acao.status === 'CONFIRMADA'
+                                ? 'Confirmada'
+                                : acao.status === 'CANCELADA'
+                                  ? 'Cancelada'
+                                  : acao.status === 'EXPIRADA'
+                                    ? 'Expirada'
+                                    : 'Erro'}
+                            </span>
+                          )}
+                      </div>
+
+                      {acao.detalhes.length > 0 && (
+                        <ul className="chat-action-details">
+                          {acao.detalhes.map((linha, i) => (
+                            <li key={i}>{linha}</li>
+                          ))}
+                        </ul>
+                      )}
+
+                      {(acao.status === 'PENDENTE' ||
+                        acao.status === 'PROCESSANDO') && (
+                        <div className="chat-action-buttons">
+                          <button
+                            type="button"
+                            className={`chat-action-btn ${
+                              acao.critica
+                                ? 'chat-action-btn--danger'
+                                : 'chat-action-btn--confirm'
+                            }`}
+                            disabled={acao.status === 'PROCESSANDO'}
+                            onClick={() =>
+                              void handleDecisaoAcao(
+                                msg.id,
+                                acao.acaoId,
+                                acao.titulo,
+                                'confirmar',
+                              )
+                            }
+                          >
+                            <Check size={14} />
+                            {acao.status === 'PROCESSANDO'
+                              ? 'Aplicando...'
+                              : 'Confirmar'}
+                          </button>
+
+                          <button
+                            type="button"
+                            className="chat-action-btn chat-action-btn--cancel"
+                            disabled={acao.status === 'PROCESSANDO'}
+                            onClick={() =>
+                              void handleDecisaoAcao(
+                                msg.id,
+                                acao.acaoId,
+                                acao.titulo,
+                                'cancelar',
+                              )
+                            }
+                          >
+                            <X size={14} />
+                            Cancelar
+                          </button>
+                        </div>
+                      )}
+
+                      {acao.resultado && (
+                        <p
+                          className={`chat-action-result ${
+                            acao.status === 'ERRO' || acao.status === 'EXPIRADA'
+                              ? 'chat-action-result--error'
+                              : ''
+                          }`}
+                        >
+                          {acao.resultado}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+
+          {isLoading && !temMensagemStreaming && (
+            <div
+              className="chat-bubble chat-bubble-ai chat-bubble-loading"
+              aria-live="polite"
+            >
+              <span
+                className="chat-typing-dots"
+                aria-label="Carollina AI está digitando"
+              >
+                <span />
+                <span />
+                <span />
+              </span>
+            </div>
+          )}
+
+          {mostrarSugestoes && (
+            <div className="chat-suggestions">
+              {obterSugestoesContextuais(pathname).map((item, idx) => (
+                <button
+                  key={`${pathname}-${item}`}
+                  type="button"
+                  className="chat-chip chat-stagger-item"
+                  style={staggerStyle(1 + idx)}
+                  onClick={() => void enviarMensagem(item)}
+                >
+                  {item}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div ref={messagesEndRef} />
         </div>
 
         <div className="chat-footer">
           <form className="chat-form" onSubmit={handleSubmit}>
             <input
+              ref={inputRef}
               type="text"
               className="chat-input"
-              placeholder="Escreva sua pergunta..."
+              maxLength={2000}
+              placeholder={
+                isLoading ? 'Aguardando resposta...' : 'Escreva sua pergunta...'
+              }
               value={input}
               onChange={(e) => setInput(e.target.value)}
+              disabled={isLoading}
             />
-            <button type="submit" className="chat-send-btn" title="Enviar">
-              <ArrowRight size={17} />
-            </button>
+            {isLoading ? (
+              <button
+                type="button"
+                className="chat-stop-btn"
+                title="Parar geração"
+                aria-label="Parar resposta da IA"
+                onClick={handleStopGeneration}
+              >
+                <Square size={14} fill="currentColor" />
+              </button>
+            ) : (
+              <button
+                type="submit"
+                className="chat-send-btn"
+                title="Enviar"
+                disabled={!input.trim()}
+              >
+                <ArrowRight size={17} />
+              </button>
+            )}
           </form>
         </div>
       </aside>

@@ -1,19 +1,29 @@
 package br.ufs.dcomp.collina.service.estoque;
 
+import br.ufs.dcomp.collina.dto.estoque.ClientePedidoResponseDTO;
 import br.ufs.dcomp.collina.dto.estoque.PagamentoPedidoResponseDTO;
 import br.ufs.dcomp.collina.dto.estoque.PedidoRequestDTO;
 import br.ufs.dcomp.collina.dto.estoque.PedidoResponseDTO;
 import br.ufs.dcomp.collina.exception.ResourceNotFoundException;
+import br.ufs.dcomp.collina.model.auth.PerfilUsuarioEnum;
+import br.ufs.dcomp.collina.model.auth.StatusUsuarioEnum;
+import br.ufs.dcomp.collina.model.auth.Usuario;
+import br.ufs.dcomp.collina.model.auth.UsuarioAutenticado;
 import br.ufs.dcomp.collina.model.estoque.*;
+import br.ufs.dcomp.collina.repository.auth.UsuarioRepository;
 import br.ufs.dcomp.collina.repository.estoque.*;
 import br.ufs.dcomp.collina.service.financeiro.MovimentacaoFinanceiraService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -22,6 +32,7 @@ import java.util.*;
 @Service
 public class PedidoService {
 
+    private static final ZoneId FUSO_BRASIL = ZoneId.of("America/Sao_Paulo");
     private static final Instant DATA_MINIMA = LocalDate.of(1900, 1, 1).atStartOfDay().toInstant(ZoneOffset.UTC);
     private static final Instant DATA_MAXIMA = LocalDate.of(9999, 12, 31).atStartOfDay().toInstant(ZoneOffset.UTC);
 
@@ -46,21 +57,27 @@ public class PedidoService {
     // Integração com o módulo financeiro
     @Autowired
     private MovimentacaoFinanceiraService movimentacaoService;
+    
+    @Autowired
+    private UsuarioRepository usuarioRepository;
 
     // ==========================================
     // 1. Ciclo de Vida do Pedido
     // ==========================================
 
-    // RF-E01: Criar novo pedido
+    // RF-E01: Criar novo pedido vinculado ao usuário autenticado (ou outro usuário se ADMIN/ESTOQUE informar usuarioId)
     @Transactional
-    public PedidoResponseDTO criarPedido(PedidoRequestDTO dto) {
+    public PedidoResponseDTO criarPedido(PedidoRequestDTO dto, UsuarioAutenticado solicitante) {
         if (dto == null || dto.itens() == null || dto.itens().isEmpty()) {
             throw new IllegalArgumentException("O pedido deve conter pelo menos um item.");
         }
 
+        Usuario dono = resolverDonoPedido(dto.usuarioId(), solicitante);
+
         Pedido pedido = new Pedido();
         pedido.setData(Instant.now());
         pedido.setStatus(StatusTransacaoEnum.AGUARDANDO_PAGAMENTO);
+        pedido.setUsuario(dono);
         pedido.setItens(new ArrayList<>());
 
         // Agrupa as quantidades por produtoId para evitar duplicações e burlar validação de estoque
@@ -116,6 +133,63 @@ public class PedidoService {
                 .toList();
     }
 
+    // Listar pedidos vinculados ao próprio usuário autenticado
+    @Transactional(readOnly = true)
+    public List<PedidoResponseDTO> listarMeusPedidos(UsuarioAutenticado solicitante) {
+        if (solicitante == null || solicitante.uid() == null || solicitante.uid().isBlank()) {
+            throw new AccessDeniedException("Usuário não autenticado.");
+        }
+
+        Usuario usuario = usuarioRepository.findByFirebaseUid(solicitante.uid())
+                .orElseThrow(() -> new ResourceNotFoundException("Usuário autenticado não encontrado no banco."));
+
+        return pedidoRepository.findByUsuarioIdOrderByDataDesc(usuario.getId())
+                .stream()
+                .map(PedidoResponseDTO::new)
+                .toList();
+    }
+
+    // Listar usuários ativos disponíveis para vincular a um pedido no balcão (ADMIN / ESTOQUE)
+    @Transactional(readOnly = true)
+    public List<ClientePedidoResponseDTO> listarClientesParaPedido() {
+        return usuarioRepository.findByStatusOrderByNomeAsc(StatusUsuarioEnum.ATIVO)
+                .stream()
+                .sorted(Comparator.comparing(
+                        u -> (u.getNome() != null && !u.getNome().isBlank() ? u.getNome() : u.getEmail())
+                                .toLowerCase(Locale.ROOT)))
+                .map(ClientePedidoResponseDTO::new)
+                .toList();
+    }
+
+    private Usuario resolverDonoPedido(Integer usuarioIdInformado, UsuarioAutenticado solicitante) {
+        if (solicitante == null || solicitante.uid() == null || solicitante.uid().isBlank()) {
+            throw new AccessDeniedException("Usuário não autenticado.");
+        }
+
+        Usuario usuarioLogado = usuarioRepository.findByFirebaseUid(solicitante.uid())
+                .orElseThrow(() -> new ResourceNotFoundException("Usuário autenticado não encontrado no banco."));
+
+        if (usuarioIdInformado == null) {
+            return usuarioLogado;
+        }
+
+        boolean podeEscolherOutro = solicitante.perfil() == PerfilUsuarioEnum.ADMIN
+                || solicitante.perfil() == PerfilUsuarioEnum.ESTOQUE;
+
+        if (!podeEscolherOutro && !usuarioIdInformado.equals(usuarioLogado.getId())) {
+            throw new AccessDeniedException("Você só pode criar pedidos vinculados à sua própria conta.");
+        }
+
+        Usuario dono = usuarioRepository.findById(usuarioIdInformado)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado com ID: " + usuarioIdInformado));
+
+        if (!dono.isAtivo()) {
+            throw new IllegalStateException("Não é possível vincular um pedido a um usuário inativo.");
+        }
+
+        return dono;
+    }
+
     // RF-E17: Consultar pedidos com filtro opcional por status e período
     @Transactional(readOnly = true)
     public List<PedidoResponseDTO> listarComFiltro(StatusTransacaoEnum status, LocalDate dataInicio, LocalDate dataFim) {
@@ -126,8 +200,8 @@ public class PedidoService {
             throw new IllegalArgumentException("A data final não pode ser anterior à data inicial.");
         }
 
-        Instant inicio = dataInicio != null ? dataInicio.atStartOfDay().toInstant(ZoneOffset.UTC) : DATA_MINIMA;
-        Instant fim = dataFim != null ? dataFim.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC) : DATA_MAXIMA;
+        Instant inicio = dataInicio != null ? dataInicio.atStartOfDay(FUSO_BRASIL).toInstant() : DATA_MINIMA;
+        Instant fim = dataFim != null ? dataFim.plusDays(1).atStartOfDay(FUSO_BRASIL).toInstant() : DATA_MAXIMA;
 
         return pedidoRepository.buscarPorFiltro(status, inicio, fim)
                 .stream()
@@ -413,6 +487,7 @@ public class PedidoService {
         }
 
         // FASE 2: Baixa do estoque e registro de auditoria
+        Usuario responsavel = resolverResponsavelAutenticado();
         for (Map.Entry<Integer, Integer> entry : quantidadesTotaisPorProduto.entrySet()) {
             Integer produtoId = entry.getKey();
             Integer qtdBaixada = entry.getValue();
@@ -426,6 +501,7 @@ public class PedidoService {
             mov.setData(Instant.now());
             mov.setTipo(MovimentacaoEstoqueEnum.VENDA);
             mov.setQuantidade(qtdBaixada);
+            mov.setResponsavel(responsavel);
             mov.setObservacao("Venda confirmada no Pedido #" + pedido.getId());
             mov.setEstoque(estoque);
             movimentacaoEstoqueRepository.save(mov);
@@ -462,5 +538,19 @@ public class PedidoService {
                 .orElseThrow(() -> new ResourceNotFoundException("Nenhum pagamento encontrado para o pedido ID: " + pedidoId));
 
         return new PagamentoPedidoResponseDTO(pagamento);
+    }
+
+    private Usuario resolverResponsavelAutenticado() {
+        if (usuarioRepository == null) {
+            return null;
+        }
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !(auth.getPrincipal() instanceof UsuarioAutenticado autenticado)) {
+            return null;
+        }
+        if (autenticado.uid() == null || autenticado.uid().isBlank()) {
+            return null;
+        }
+        return usuarioRepository.findByFirebaseUid(autenticado.uid()).orElse(null);
     }
 }

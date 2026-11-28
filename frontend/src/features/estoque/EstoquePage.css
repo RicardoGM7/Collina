@@ -74,6 +74,19 @@
   font-weight: 700;
 }
 
+.estoque-panel-header h1 {
+  margin: 0 0 4px;
+  font-size: 24px;
+  font-weight: 800;
+  color: #0B1F33;
+}
+
+.estoque-panel-header p {
+  margin: 0;
+  font-size: 14px;
+  color: #64748B;
+}
+
 /* 2. Linha dos 3 Cards KPI */
 .estoque-kpi-grid {
   width: 100%;
@@ -689,6 +702,12 @@
 .hist-date {
   font-size: 11.5px;
   color: #94A3B8;
+}
+
+.hist-resp {
+  font-size: 11.5px;
+  color: #64748B;
+  font-weight: 500;
 }
 
 .hist-obs {

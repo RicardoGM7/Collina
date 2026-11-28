@@ -4,7 +4,7 @@ import br.ufs.dcomp.collina.dto.auth.UsuarioCriarRequestDTO;
 import br.ufs.dcomp.collina.dto.auth.UsuarioResponseDTO;
 import br.ufs.dcomp.collina.exception.ResourceNotFoundException;
 import br.ufs.dcomp.collina.model.associados.Associado;
-import br.ufs.dcomp.collina.model.associados.Pessoa;
+import br.ufs.dcomp.collina.model.auth.Pessoa;
 import br.ufs.dcomp.collina.model.auth.PerfilUsuarioEnum;
 import br.ufs.dcomp.collina.model.auth.StatusUsuarioEnum;
 import br.ufs.dcomp.collina.model.auth.Usuario;
@@ -101,6 +101,17 @@ public class UsuarioService {
                         u -> (u.getNome() != null && !u.getNome().isBlank() ? u.getNome() : u.getEmail())
                                 .toLowerCase(Locale.ROOT)))
                 .map(u -> paraDTO(u, emailVerificadoPorUid.getOrDefault(u.getFirebaseUid(), false)))
+                .toList();
+    }
+
+    // Consulta estritamente somente leitura em tb_usuario (sem chamadas externas ao Firebase nem gravações).
+    @Transactional(readOnly = true)
+    public List<UsuarioResponseDTO> listarSomenteLeitura() {
+        return usuarioRepository.findAll().stream()
+                .sorted(Comparator.comparing(
+                        u -> (u.getNome() != null && !u.getNome().isBlank() ? u.getNome() : u.getEmail())
+                                .toLowerCase(Locale.ROOT)))
+                .map(u -> paraDTO(u, false))
                 .toList();
     }
 

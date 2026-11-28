@@ -3,7 +3,7 @@ package br.ufs.dcomp.collina.service.espacos;
 import br.ufs.dcomp.collina.dto.associados.AssociadoResponseDTO;
 import br.ufs.dcomp.collina.exception.ResourceNotFoundException;
 import br.ufs.dcomp.collina.model.associados.Associado;
-import br.ufs.dcomp.collina.model.associados.Pessoa;
+import br.ufs.dcomp.collina.model.auth.Pessoa;
 import br.ufs.dcomp.collina.model.associados.Plano;
 import br.ufs.dcomp.collina.model.associados.SituacaoCadastralEnum;
 import br.ufs.dcomp.collina.model.associados.StatusVinculoEnum;
@@ -85,6 +85,11 @@ final class EspacosFakes {
         public Optional<EspacoFisico> findWithLockById(Integer id) {
             return findById(id);
         }
+
+        @Override
+        public void delete(EspacoFisico espaco) {
+            dados.remove(espaco.getId());
+        }
     }
 
     static class BlocoRepoFake implements BlocoHorarioRepository {
@@ -113,6 +118,23 @@ final class EspacosFakes {
             return dados.stream()
                     .filter(b -> b.getEspaco().getId().equals(espacoId) && ids.contains(b.getId()))
                     .toList();
+        }
+
+        @Override
+        public Optional<BlocoHorario> findByIdAndEspacoId(Integer id, Integer espacoId) {
+            return dados.stream()
+                    .filter(b -> b.getId().equals(id) && b.getEspaco().getId().equals(espacoId))
+                    .findFirst();
+        }
+
+        @Override
+        public void delete(BlocoHorario bloco) {
+            dados.remove(bloco);
+        }
+
+        @Override
+        public void deleteByEspacoId(Integer espacoId) {
+            dados.removeIf(b -> b.getEspaco().getId().equals(espacoId));
         }
     }
 
@@ -145,13 +167,25 @@ final class EspacosFakes {
         }
 
         @Override
-        public Optional<Reserva> findWithLockById(Integer id) {
+        public Optional<Reserva> findById(Integer id) {
             return dados.stream().filter(r -> r.getId().equals(id)).findFirst();
+        }
+
+        @Override
+        public Optional<Reserva> findWithLockById(Integer id) {
+            return findById(id);
         }
 
         @Override
         public List<Reserva> findByTitularId(Integer titularId) {
             return dados.stream().filter(r -> r.getTitular().getId().equals(titularId)).toList();
+        }
+
+        @Override
+        public List<Reserva> findByDataUsoAndStatus(LocalDate data, StatusReservaEnum status) {
+            return dados.stream()
+                    .filter(r -> r.getDataUso().equals(data) && r.getStatus() == status)
+                    .toList();
         }
 
         @Override
@@ -177,6 +211,16 @@ final class EspacosFakes {
                     .filter(r -> r.getTitular().getId().equals(titularId) && r.getStatus() == status
                             && !r.getDataUso().isBefore(inicio) && r.getDataUso().isBefore(fim))
                     .count();
+        }
+
+        @Override
+        public boolean existsByEspacoId(Integer espacoId) {
+            return dados.stream().anyMatch(r -> r.getEspaco().getId().equals(espacoId));
+        }
+
+        @Override
+        public boolean existsByBlocoId(Integer blocoId) {
+            return dados.stream().anyMatch(r -> r.getBloco().getId().equals(blocoId));
         }
     }
 

@@ -1,5 +1,6 @@
 package br.ufs.dcomp.collina.model.estoque;
 
+import br.ufs.dcomp.collina.model.auth.Usuario;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -13,7 +14,7 @@ import java.time.Instant;
 @AllArgsConstructor
 @NoArgsConstructor
 @Entity
-@Table(name = "tb_movimentacaoEstoque")
+@Table(name = "tb_movimentacao_estoque")
 public class MovimentacaoEstoque {
 
     @Id
@@ -29,7 +30,11 @@ public class MovimentacaoEstoque {
 
     @Column(nullable = false)
     private Integer quantidade;
-    //private Funcionario responsavel;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "responsavel_id")
+    private Usuario responsavel;
+
     private String observacao;
 
     @ManyToOne

@@ -15,6 +15,7 @@ import {
   TrendingUp,
 } from 'lucide-react'
 import { Modal } from '../../components/Modal/Modal'
+import { useAuth } from '../../context/AuthContext'
 import { getApiErrorMessage } from '../../services/api'
 import {
   categoriasService,
@@ -27,6 +28,7 @@ import {
   type MovimentacaoTipo,
 } from '../../services/estoqueService'
 import { produtosService, type ProdutoDTO } from '../../services/produtosService'
+import { HOME_POR_PERFIL } from '../../types/user'
 import {
   formatCurrency,
   formatDateShort,
@@ -36,6 +38,7 @@ import {
   isWithinDays,
   parseCurrencyInput,
 } from '../../utils/formatters'
+import { useChatAcaoConfirmada } from '../../utils/chatEvents'
 import './EstoquePage.css'
 
 interface ProductWithStock extends ProdutoDTO {
@@ -85,6 +88,10 @@ const PRODUCTS_PER_PAGE = 6
 const MOVEMENTS_PER_PAGE = 6
 
 export function EstoquePage() {
+  const { usuario } = useAuth()
+  const home = usuario ? HOME_POR_PERFIL[usuario.perfil] : '/'
+  const mostrarVoltar = home !== '/estoque'
+
   // Dados reais da API
   const [categories, setCategories] = useState<CategoriaDTO[]>([])
   const [rawProducts, setRawProducts] = useState<ProdutoDTO[]>([])
@@ -178,6 +185,10 @@ export function EstoquePage() {
     void loadAll()
   }, [loadAll])
 
+  useChatAcaoConfirmada(['estoque'], () => {
+    void loadAll(false)
+  })
+
   // Junção Produto + Estoque pelo produtoId
   const products = useMemo<ProductWithStock[]>(() => {
     const estoqueByProdutoId = new Map<number, EstoqueDTO>()
@@ -243,7 +254,9 @@ export function EstoquePage() {
       const matchesQuery =
         !q ||
         (m.nomeProduto ?? '').toLowerCase().includes(q) ||
-        (m.observacao ?? '').toLowerCase().includes(q)
+        (m.observacao ?? '').toLowerCase().includes(q) ||
+        (m.responsavelNome ?? '').toLowerCase().includes(q) ||
+        (m.responsavelEmail ?? '').toLowerCase().includes(q)
       const matchesPeriod =
         histPeriod === 'all' ||
         (histPeriod === 'today' && isWithinDays(m.data, 0)) ||
@@ -582,19 +595,26 @@ export function EstoquePage() {
 
   return (
     <div className="estoque-page">
-      {/* 1. Barra Voltar ao Início + Breadcrumb */}
-      <div className="estoque-breadcrumb-bar">
-        <Link to="/admin" className="btn-back-home">
-          <ChevronLeft size={14} color="#2BB673" strokeWidth={2.8} />
-          <span>Voltar ao Início</span>
-        </Link>
+      {/* 1. Barra Voltar ao Início + Breadcrumb (Admin) ou Cabeçalho do Painel (Estoque) */}
+      {mostrarVoltar ? (
+        <div className="estoque-breadcrumb-bar">
+          <Link to={home} className="btn-back-home">
+            <ChevronLeft size={14} color="#2BB673" strokeWidth={2.8} />
+            <span>Voltar ao Início</span>
+          </Link>
 
-        <div className="breadcrumb-trail">
-          <span>Visão geral</span>
-          <ChevronRight size={14} color="#94A3B8" />
-          <span className="breadcrumb-active">Estoque</span>
+          <div className="breadcrumb-trail">
+            <span>Visão geral</span>
+            <ChevronRight size={14} color="#94A3B8" />
+            <span className="breadcrumb-active">Estoque</span>
+          </div>
         </div>
-      </div>
+      ) : (
+        <header className="estoque-panel-header">
+          <h1>Painel de Estoque</h1>
+          <p>Gerencie produtos, categorias, alertas de estoque baixo e movimentações.</p>
+        </header>
+      )}
 
       {/* 2. Linha de 3 KPIs */}
       <div className="estoque-kpi-grid">
@@ -900,7 +920,7 @@ export function EstoquePage() {
               <input
                 type="text"
                 className="hist-search-input"
-                placeholder="Buscar por produto ou observação..."
+                placeholder="Buscar por produto, responsável ou observação..."
                 value={histSearch}
                 onChange={(e) => {
                   setHistSearch(e.target.value)
@@ -1006,6 +1026,14 @@ export function EstoquePage() {
                         <span className="hist-date">
                           {formatDateShort(mov.data)}
                         </span>
+                        {mov.responsavelNome && (
+                          <span
+                            className="hist-resp"
+                            title={mov.responsavelEmail ?? undefined}
+                          >
+                            • Por: {mov.responsavelNome}
+                          </span>
+                        )}
                       </div>
                       {mov.observacao && (
                         <span className="hist-obs">Obs: {mov.observacao}</span>
@@ -1671,6 +1699,14 @@ export function EstoquePage() {
                       <span className="hist-date">
                         {formatDateShort(mov.data)}
                       </span>
+                      {mov.responsavelNome && (
+                        <span
+                          className="hist-resp"
+                          title={mov.responsavelEmail ?? undefined}
+                        >
+                          • Por: {mov.responsavelNome}
+                        </span>
+                      )}
                     </div>
                     {mov.observacao && (
                       <span className="hist-obs">Obs: {mov.observacao}</span>

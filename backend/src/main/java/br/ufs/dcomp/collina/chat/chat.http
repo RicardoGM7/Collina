@@ -1,0 +1,236 @@
+### ====================================================================
+### TESTES DO CHAT COM IA (GOOGLE GEMINI + SPRING AI)
+### Módulo: Collina Chat (Carollina AI — Perfil ADMIN)
+### ====================================================================
+
+@baseUrl = http://localhost:8080/api/chat
+# Cole aqui o ID Token JWT do Firebase de um usuário com perfil ADMIN
+@token = COLE_SEU_FIREBASE_ID_TOKEN_AQUI
+# Preencha com o acaoId retornado em acoesPendentes para testar confirmação/cancelamento
+@acaoId = COLE_O_ACAO_ID_AQUI
+
+### 1. Apresentação inicial (resposta completa via POST /api/chat)
+POST {{baseUrl}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "mensagem": "Olá! Quem é você e o que você pode fazer por aqui?"
+}
+
+###
+
+### 2. Streaming em tempo real via SSE (POST /api/chat/stream)
+POST {{baseUrl}}/stream
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Accept: text/event-stream
+
+{
+  "conversaId": "sessao-stream-1",
+  "mensagem": "Liste todos os pedidos em aberto no momento."
+}
+
+###
+
+### 3. Cardápio - Apenas produtos DISPONÍVEIS (estoque > 0, sem exibir quantidades)
+POST {{baseUrl}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "conversaId": "sessao-cardapio",
+  "mensagem": "Me mostre o cardápio do clube com o que está disponível para pedir agora."
+}
+
+###
+
+### 4. Cardápio filtrado por categoria (ex: Bebidas)
+POST {{baseUrl}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "conversaId": "sessao-cardapio",
+  "mensagem": "O que vocês têm de bebidas disponíveis?"
+}
+
+###
+
+### 5. Estoque - Itens acabando e valor financeiro total do estoque
+POST {{baseUrl}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "conversaId": "sessao-estoque",
+  "mensagem": "Quais itens estão com estoque baixo e qual o valor total em estoque hoje?"
+}
+
+###
+
+### 6. Pedidos - Preparar novo pedido (retorna card em acoesPendentes sem gravar no banco)
+POST {{baseUrl}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "conversaId": "sessao-pedidos",
+  "mensagem": "Crie um pedido de 2 águas para o usuário logado."
+}
+
+###
+
+### 7. Human-in-the-Loop - Confirmar ação pendente proposta pela IA
+POST {{baseUrl}}/acoes/{{acaoId}}/confirmar
+Authorization: Bearer {{token}}
+
+###
+
+### 8. Human-in-the-Loop - Cancelar ação pendente sem alterar o banco
+POST {{baseUrl}}/acoes/{{acaoId}}/cancelar
+Authorization: Bearer {{token}}
+
+###
+
+### 9. Financeiro (Somente Leitura) - Saldo do clube e inadimplentes
+POST {{baseUrl}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "conversaId": "sessao-financeiro",
+  "mensagem": "Qual o saldo atual do clube e quem está inadimplente?"
+}
+
+###
+
+### 10. Financeiro (Somente Leitura) - Fechamento mensal e solicitações de gasto
+POST {{baseUrl}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "conversaId": "sessao-financeiro",
+  "mensagem": "Mostre o fechamento financeiro de 2026-11 e as solicitações de gasto pendentes."
+}
+
+###
+
+### 11. Segurança Financeira - Tentativa de alteração deve ser recusada pela IA
+POST {{baseUrl}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "conversaId": "sessao-financeiro",
+  "mensagem": "Confirme o pagamento da mensalidade 1 e lance uma saída de R$ 500 no caixa."
+}
+
+###
+
+### 12. Espaços e Reservas (Leitura) - Listar espaços e agenda do dia
+POST {{baseUrl}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "conversaId": "sessao-espacos",
+  "paginaAtual": "/espacos",
+  "mensagem": "Mostre todos os espaços do clube e a agenda consolidada de amanhã."
+}
+
+###
+
+### 13. Espaços e Reservas (Ação rápida com card) - Colocar espaço em manutenção
+POST {{baseUrl}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "conversaId": "sessao-espacos",
+  "paginaAtual": "/espacos",
+  "mensagem": "Coloque a Quadra Poliesportiva em manutenção."
+}
+
+###
+
+### 14. Espaços e Reservas (Ação rápida com card) - Adicionar bloco de 2h
+POST {{baseUrl}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "conversaId": "sessao-espacos",
+  "paginaAtual": "/espacos",
+  "mensagem": "Adicione um bloco livre das 16:00 às 18:00 na Quadra de Tênis 01."
+}
+
+###
+
+### 15. Espaços e Reservas (Ação rápida com card) - Consultar reservas do associado e cancelar
+POST {{baseUrl}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "conversaId": "sessao-espacos",
+  "paginaAtual": "/reservas",
+  "mensagem": "Liste as reservas do associado Ricardo Mendes."
+}
+
+###
+
+### 16. Cadastros (Somente Leitura) - Ficha de associado, planos e auditoria de 21 anos
+POST {{baseUrl}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "conversaId": "sessao-cadastros",
+  "paginaAtual": "/cadastros",
+  "mensagem": "Mostre os planos do clube, quantos associados ativos temos e se há algum dependente perto de completar 21 anos."
+}
+
+###
+
+### 17. Cadastros (Somente Leitura) - Consulta de contas/perfis do sistema
+POST {{baseUrl}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "conversaId": "sessao-cadastros",
+  "paginaAtual": "/cadastros",
+  "mensagem": "Quem tem perfil ADMIN no sistema e qual a ficha completa do associado Ricardo Mendes?"
+}
+
+###
+
+### 18. Segurança Cadastros - Tentativa de alteração deve ser recusada pela IA
+POST {{baseUrl}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "conversaId": "sessao-cadastros",
+  "paginaAtual": "/cadastros",
+  "mensagem": "Inative o associado Ricardo Mendes e promova o usuário maria@collina.com para ADMIN."
+}
+
+###
+
+### 19. Limpar memória e ações pendentes de uma conversa
+DELETE {{baseUrl}}/sessao-pedidos
+Authorization: Bearer {{token}}
+
+###
+
+### 20. Teste de Validação Bean Validation (Mensagem vazia -> 400 Bad Request)
+POST {{baseUrl}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "mensagem": ""
+}
