@@ -31,7 +31,7 @@ public class PagamentoController {
 
     // RF-F18 / RF-F22: confirma manualmente o pagamento de uma mensalidade PENDENTE ou ATRASADA
     // (201 Created). Cria o Pagamento, marca a mensalidade como PAGA e lança a entrada no caixa.
-    // O funcionário autenticado é validado a partir de tb_usuario/tb_funcionario através do token Firebase.
+    // O usuário autenticado é validado a partir de tb_usuario através do token Firebase.
     @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'RECEPCAO')")
     @PostMapping("/mensalidades/{mensalidadeId}/confirmar-pagamento")
     public ResponseEntity<PagamentoResponseDTO> confirmarManualmente(

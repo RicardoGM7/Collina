@@ -2,7 +2,7 @@ package br.ufs.dcomp.collina.model.financeiro;
 
 import java.time.LocalDateTime;
 
-import br.ufs.dcomp.collina.model.funcionarios.Funcionario;
+import br.ufs.dcomp.collina.model.auth.Usuario;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -43,18 +43,19 @@ public class CancelamentoDeMensalidade {
     @JoinColumn(name = "mensalidade_substituta_id", nullable = false, unique = true)
     private Mensalidade mensalidadeSubstituta;
 
-    //FK - Funcionario (nullable = true para permitir operações realizadas por ADMIN sem registro em tb_funcionario)
+    //FK - Usuario
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "funcionario_id", nullable = true)
-    private Funcionario funcionario;
+    @JoinColumn(name = "usuario_id", nullable = false)
+    private Usuario usuario;
 
     public CancelamentoDeMensalidade(String justificativa, LocalDateTime dataCancelamento,
-            Mensalidade mensalidadeCancelada, Mensalidade mensalidadeSubstituta, Funcionario funcionario) {
+            Mensalidade mensalidadeCancelada, Mensalidade mensalidadeSubstituta, Usuario usuario) {
         
         if(justificativa == null){throw (new IllegalArgumentException("Justificativa não pode ser nula"));}
         if(mensalidadeCancelada == null){throw (new IllegalArgumentException("Mensalidade cancelada não pode ser nula"));}
         if(mensalidadeSubstituta == null){throw (new IllegalArgumentException("Mensalidade substituta não pode ser nula"));}
         if(dataCancelamento == null){throw (new IllegalArgumentException("Data de cancelamento não pode ser nula"));}
+        if(usuario == null){throw (new IllegalArgumentException("Usuário não pode ser nulo"));}
 
         if(!mensalidadeSubstituta.estaPendente()){throw (new IllegalStateException("Mensalidade substituta com estado invalido"));}
         if(!mensalidadeCancelada.estaCancelada()){throw (new IllegalStateException("Mensalidade cancelada com estado invalido"));}
@@ -63,7 +64,7 @@ public class CancelamentoDeMensalidade {
         this.dataCancelamento = dataCancelamento;
         this.mensalidadeCancelada = mensalidadeCancelada;
         this.mensalidadeSubstituta = mensalidadeSubstituta;
-        this.funcionario = funcionario;
+        this.usuario = usuario;
     }
 
 }

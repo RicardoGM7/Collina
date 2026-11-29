@@ -13,14 +13,14 @@ import br.ufs.dcomp.collina.dto.financeiro.CancelamentoDeMensalidadeRequestDTO;
 import br.ufs.dcomp.collina.dto.financeiro.MensalidadeResponseDTO;
 import br.ufs.dcomp.collina.exception.ResourceNotFoundException;
 import br.ufs.dcomp.collina.model.auth.PerfilUsuarioEnum;
+import br.ufs.dcomp.collina.model.auth.Usuario;
 import br.ufs.dcomp.collina.model.auth.UsuarioAutenticado;
 import br.ufs.dcomp.collina.model.financeiro.CancelamentoDeMensalidade;
 import br.ufs.dcomp.collina.model.financeiro.GastoAvulso;
 import br.ufs.dcomp.collina.model.financeiro.Mensalidade;
-import br.ufs.dcomp.collina.model.funcionarios.Funcionario;
 import br.ufs.dcomp.collina.repository.financeiro.CancelamentoDeMensalidadeRepository;
 import br.ufs.dcomp.collina.repository.financeiro.MensalidadeRepository;
-import br.ufs.dcomp.collina.service.financeiro.integracao.VerificadorDeFuncionario;
+import br.ufs.dcomp.collina.service.financeiro.integracao.VerificadorDeUsuario;
 
 @Service 
 public class CancelamentoMensalidadeService {
@@ -32,7 +32,7 @@ public class CancelamentoMensalidadeService {
     private CancelamentoDeMensalidadeRepository cancelamentoDeMensalidadeRepository;
 
     @Autowired
-    private VerificadorDeFuncionario verificadorDeFuncionario;
+    private VerificadorDeUsuario verificadorDeUsuario;
 
     @Transactional
     public MensalidadeResponseDTO cancelarEReemitir(CancelamentoDeMensalidadeRequestDTO dto, Long mensalidadeId, UsuarioAutenticado usuarioLogado){
@@ -49,7 +49,7 @@ public class CancelamentoMensalidadeService {
             throw new IllegalArgumentException("A data de vencimento deve ser um dia útil (segunda a sexta-feira).");
         }
 
-        Funcionario funcionario = verificadorDeFuncionario.resolverEExigirHabilitado(
+        Usuario usuario = verificadorDeUsuario.resolverEExigirHabilitado(
                 usuarioLogado,
                 PerfilUsuarioEnum.ADMIN, PerfilUsuarioEnum.RECEPCAO, PerfilUsuarioEnum.FINANCEIRO);
 
@@ -67,7 +67,7 @@ public class CancelamentoMensalidadeService {
                 LocalDateTime.now(),
                 original,
                 substituta,
-                funcionario
+                usuario
         );
         cancelamentoDeMensalidadeRepository.save(cancelamentoDeMensalidade);
 
