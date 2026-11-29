@@ -8,8 +8,12 @@ import br.ufs.dcomp.collina.repository.financeiro.SolicitacaoGastoRepository;
 import br.ufs.dcomp.collina.dto.financeiro.SolicitacaoGastoRequestDTO;
 import br.ufs.dcomp.collina.dto.financeiro.SolicitacaoGastoResponseDTO;
 import br.ufs.dcomp.collina.exception.ResourceNotFoundException;
+import br.ufs.dcomp.collina.model.auth.PerfilUsuarioEnum;
+import br.ufs.dcomp.collina.model.auth.UsuarioAutenticado;
 import br.ufs.dcomp.collina.model.financeiro.SolicitacaoGasto;
 import br.ufs.dcomp.collina.model.financeiro.StatusSolicitacaoGastoEnum;
+import br.ufs.dcomp.collina.model.funcionarios.Funcionario;
+import br.ufs.dcomp.collina.service.financeiro.integracao.VerificadorDeFuncionario;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -21,18 +25,19 @@ public class SolicitacaoGastoService {
     @Autowired 
     private SolicitacaoGastoRepository solicitacaoRepository;
 
-    /* Não precisei usar até o momento
     @Autowired
-    private FuncionarioService funcionarioService
-    */
+    private VerificadorDeFuncionario verificadorDeFuncionario;
 
     // RF-F02/RF-F19 - Cadastrar a Operação de Custo com sua Prioridade
     @Transactional
     public SolicitacaoGastoResponseDTO cadastrarDados(
-                    SolicitacaoGastoRequestDTO dados, Long funcionarioId) {
+                    SolicitacaoGastoRequestDTO dados, UsuarioAutenticado usuarioLogado) {
 
         // Verificação dos dados
-        validarDados(dados, funcionarioId);
+        validarDados(dados);
+        Funcionario funcionario = verificadorDeFuncionario.resolverEExigirHabilitado(
+                usuarioLogado,
+                PerfilUsuarioEnum.ADMIN, PerfilUsuarioEnum.FINANCEIRO);
 
         // Criacao da nova solicitacao de gasto
         SolicitacaoGasto solicitacao = new SolicitacaoGasto();
@@ -41,7 +46,7 @@ public class SolicitacaoGastoService {
         solicitacao.setPrioridade(dados.prioridade());
         solicitacao.setStatus(StatusSolicitacaoGastoEnum.PENDENTE);
         solicitacao.setDataSolicitacao(dados.dataSolicitacao());
-        solicitacao.setFuncionarioId(funcionarioId);
+        solicitacao.setFuncionario(funcionario);
         
         return new SolicitacaoGastoResponseDTO(solicitacaoRepository.save(solicitacao));
     }
@@ -79,7 +84,7 @@ public class SolicitacaoGastoService {
         solicitacaoRepository.save(solicitacao);
     }
 
-    public void validarDados(SolicitacaoGastoRequestDTO dados, Long funcionarioId) {
+    public void validarDados(SolicitacaoGastoRequestDTO dados) {
         // Validacao dos dados
          if (dados == null) {
             throw new IllegalArgumentException("Os dados da movimentação são obrigatórios.");
@@ -98,9 +103,6 @@ public class SolicitacaoGastoService {
         }
         if (dados.dataSolicitacao() == null) {
             throw new IllegalArgumentException("A data da solicitação não pode ser nula.");
-        }
-        if (funcionarioId == null) {
-            throw new IllegalArgumentException("O id do funcionário é obrigatório.");
         }
     }
 }

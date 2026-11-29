@@ -1,5 +1,6 @@
 package br.ufs.dcomp.collina.model.financeiro;
 
+import br.ufs.dcomp.collina.model.funcionarios.Funcionario;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -38,12 +39,13 @@ public class SolicitacaoGasto {
     @Column(nullable = false)
     private LocalDateTime dataSolicitacao;
 
-    // FK da classe
-    private Long funcionarioId;
-    /*
-    @ManyToOne
-    private Funcionario funcionarioId;
-    */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "funcionario_id", nullable = true)
+    private Funcionario funcionario;
+
+    public Long getFuncionarioId() {
+        return funcionario != null && funcionario.getId() != null ? funcionario.getId().longValue() : null;
+    }
 
     public void efetivar() {
         this.status = StatusSolicitacaoGastoEnum.EFETIVADA;

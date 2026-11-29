@@ -13,7 +13,10 @@ import br.ufs.dcomp.collina.dto.financeiro.GastoAvulsoRequestDTO;
 import br.ufs.dcomp.collina.dto.financeiro.MensalidadeResponseDTO;
 import br.ufs.dcomp.collina.exception.ResourceNotFoundException;
 import br.ufs.dcomp.collina.model.associados.Associado;
+import br.ufs.dcomp.collina.model.auth.PerfilUsuarioEnum;
 import br.ufs.dcomp.collina.model.auth.Pessoa;
+import br.ufs.dcomp.collina.model.auth.UsuarioAutenticado;
+import br.ufs.dcomp.collina.model.funcionarios.Funcionario;
 import br.ufs.dcomp.collina.model.associados.SituacaoCadastralEnum;
 import br.ufs.dcomp.collina.model.associados.StatusVinculoEnum;
 import br.ufs.dcomp.collina.model.associados.VinculoDependencia;
@@ -114,17 +117,16 @@ public class MensalidadeService implements AberturaMensalidadePort {
     }
 
     @Transactional
-    public MensalidadeResponseDTO incluirGastoAvulso(GastoAvulsoRequestDTO dto, Long funcionarioId, LocalDateTime dataLancamento) {
+    public MensalidadeResponseDTO incluirGastoAvulso(GastoAvulsoRequestDTO dto, UsuarioAutenticado usuarioLogado, LocalDateTime dataLancamento) {
         if (dto == null) {
             throw new IllegalArgumentException("Informe os dados do gasto avulso.");
-        }
-        if (funcionarioId == null) {
-            throw new IllegalArgumentException("O funcionário responsável pelo lançamento é obrigatório.");
         }
         if (dataLancamento == null) {
             throw new IllegalArgumentException("A data de lançamento não pode ser nula.");
         }
-        verificadorDeFuncionario.exigirFuncionarioHabilitado(funcionarioId);
+        Funcionario funcionario = verificadorDeFuncionario.resolverEExigirHabilitado(
+                usuarioLogado,
+                PerfilUsuarioEnum.ADMIN, PerfilUsuarioEnum.FINANCEIRO, PerfilUsuarioEnum.RECEPCAO);
 
         // 1. Resolver a Pessoa
         Pessoa pessoa = pessoaRepository.findById(dto.pessoaId())
@@ -162,7 +164,7 @@ public class MensalidadeService implements AberturaMensalidadePort {
                 dto.valor(),
                 dto.descricao(),
                 dataLancamento,
-                funcionarioId,
+                funcionario,
                 vinculoDependencia
         );
 

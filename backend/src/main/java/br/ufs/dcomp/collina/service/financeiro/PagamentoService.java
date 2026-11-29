@@ -13,6 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 import br.ufs.dcomp.collina.dto.financeiro.ConfirmacaoManualRequest;
 import br.ufs.dcomp.collina.dto.financeiro.PagamentoResponseDTO;
 import br.ufs.dcomp.collina.exception.ResourceNotFoundException;
+import br.ufs.dcomp.collina.model.auth.PerfilUsuarioEnum;
+import br.ufs.dcomp.collina.model.auth.UsuarioAutenticado;
 import br.ufs.dcomp.collina.model.financeiro.Mensalidade;
 import br.ufs.dcomp.collina.model.financeiro.Pagamento;
 import br.ufs.dcomp.collina.repository.financeiro.MensalidadeRepository;
@@ -37,14 +39,15 @@ public class PagamentoService {
     // RF-F18 / RF-F22: confirmação manual + validação do valor + entrada automática,
     // tudo numa única transação (se a entrada falhar, o pagamento e o status voltam).
     @Transactional
-    public PagamentoResponseDTO confirmarManualmente(Long mensalidadeId, ConfirmacaoManualRequest dados, Long funcionarioId) {
+    public PagamentoResponseDTO confirmarManualmente(Long mensalidadeId, ConfirmacaoManualRequest dados, UsuarioAutenticado usuarioLogado) {
         if (mensalidadeId == null) { throw new IllegalArgumentException("Id da mensalidade não informado"); }
-        if (funcionarioId == null) { throw new IllegalArgumentException("Id do funcionario não informado"); }
         if (dados == null) { throw new IllegalArgumentException("Dados da requisição não informados"); }
         if (dados.valor() == null) { throw new IllegalArgumentException("Valor não informado"); }
         if (dados.formaPagamento() == null) { throw new IllegalArgumentException("Forma de pagamento não informada"); }
 
-        verificadorDeFuncionario.exigirFuncionarioHabilitado(funcionarioId);
+        verificadorDeFuncionario.resolverEExigirHabilitado(
+                usuarioLogado,
+                PerfilUsuarioEnum.ADMIN, PerfilUsuarioEnum.RECEPCAO);
 
         Mensalidade mensalidade = mensalidadeRepository.buscarPorIdParaAtualizar(mensalidadeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Mensalidade não encontrada com o ID: " + mensalidadeId));

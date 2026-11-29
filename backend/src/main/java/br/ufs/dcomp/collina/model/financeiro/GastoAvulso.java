@@ -4,8 +4,10 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 import br.ufs.dcomp.collina.model.associados.VinculoDependencia;
+import br.ufs.dcomp.collina.model.funcionarios.Funcionario;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -42,20 +44,17 @@ public class GastoAvulso {
     @JoinColumn(name = "mensalidade_id", nullable = false)
     private Mensalidade mensalidade;
 
-    //FK - Funcionario
-    /*
-    @ManyToOne
-    @JoinColumn(name = "funcionario_id", nullable = false)
-    */
-    @Column(nullable= false)
-    private Long funcionario;
+    //FK - Funcionario (nullable = true para permitir operações realizadas por ADMIN sem registro em tb_funcionario)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "funcionario_id", nullable = true)
+    private Funcionario funcionario;
 
     //FK - Dependencia
     @ManyToOne
     @JoinColumn(name = "vinculo_dependencia_id", nullable = true)
     private VinculoDependencia vinculoDependencia;
 
-    public GastoAvulso(BigDecimal valor, String descricao, LocalDateTime dataLancamento, Long funcionario,
+    public GastoAvulso(BigDecimal valor, String descricao, LocalDateTime dataLancamento, Funcionario funcionario,
             VinculoDependencia vinculoDependencia) {
         this.valor = valor;
         this.descricao = descricao;
