@@ -39,12 +39,12 @@ import static br.ufs.dcomp.collina.chat.tools.ChatToolFormatters.normalizarTexto
 import static br.ufs.dcomp.collina.chat.tools.ChatToolFormatters.parseDataOpcional;
 
 /**
- * Ferramentas SOMENTE LEITURA (GET) do módulo Financeiro e Mensalidades para a Carollina AI.
+ * Ferramentas SOMENTE LEITURA (GET) do módulo Financeiro e Mensalidades para a Carollina AI (ADMIN e FINANCEIRO).
  * Por segurança, nenhuma operação de escrita, lançamento, edição, cancelamento ou confirmação
  * de pagamento é exposta para a inteligência artificial.
  */
 @Component
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAnyRole('ADMIN', 'FINANCEIRO')")
 public class AdminFinanceiroChatTools {
 
     private static final Logger log = LoggerFactory.getLogger(AdminFinanceiroChatTools.class);

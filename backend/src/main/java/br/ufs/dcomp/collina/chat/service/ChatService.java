@@ -19,6 +19,8 @@ import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.support.ToolCallbacks;
+import org.springframework.ai.tool.ToolCallback;
 import org.springframework.http.MediaType;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.access.AccessDeniedException;
@@ -38,6 +40,7 @@ import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -60,6 +63,13 @@ public class ChatService {
     private static final long STREAM_TIMEOUT_MS = 130_000L;
     private static final Duration TTL_CONVERSA_INATIVA = Duration.ofHours(2);
     private static final String REACTOR_HOOK_KEY = "collina-chat-context";
+    // Ferramentas que existem em beans compartilhados com RECEPCAO, mas cujas operações são exclusivas de ADMIN
+    // no SecurityConfig (UC-GE05 blocos de horário e /api/auth/usuarios/**).
+    private static final Set<String> FERRAMENTAS_EXCLUSIVAS_ADMIN = Set.of(
+            "adicionarBlocoHorario",
+            "removerBlocoHorario",
+            "listarUsuariosSistema"
+    );
 
     private final ChatClient chatClient;
     private final ChatMemory chatMemory;
@@ -145,7 +155,7 @@ public class ChatService {
     public record RespostaChat(String resposta, String conversaId, boolean erro, List<AcaoPendenteDTO> acoesPendentes) {
     }
 
-    private record ContextoPerfil(String systemPrompt, Object[] ferramentas) {
+    private record ContextoPerfil(String systemPrompt, List<ToolCallback> ferramentas) {
     }
 
     public RespostaChat responder(String mensagemUsuario, String conversaId, UsuarioAutenticado usuario) {
@@ -166,7 +176,8 @@ public class ChatService {
             // Faz backup do histórico antes da chamada para restaurar em caso de falha da API do Gemini,
             // evitando que mensagens órfãs corrompam os turnos seguintes da conversa.
             List<Message> historicoAnterior = List.copyOf(this.chatMemory.get(chaveMemoria));
-            Set<ChatModuloRoteador.ModuloChat> modulos = moduloRoteador.resolverModulos(mensagemUsuario, historicoAnterior, paginaAtual);
+            Set<ChatModuloRoteador.ModuloChat> modulos = moduloRoteador.resolverModulos(
+                    mensagemUsuario, historicoAnterior, paginaAtual, usuario.perfil());
             ContextoPerfil contexto = montarContextoPerfil(usuario, modulos);
             long inicioNs = System.nanoTime();
             this.acaoPendenteService.iniciarTurno(usuario.uid(), chaveMemoria);
@@ -175,7 +186,7 @@ public class ChatService {
                 ChatResponse response = this.chatClient.prompt()
                         .system(contexto.systemPrompt())
                         .user(mensagemUsuario)
-                        .tools(contexto.ferramentas())
+                        .toolCallbacks(contexto.ferramentas())
                         .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, chaveMemoria))
                         .call()
                         .chatResponse();
@@ -276,7 +287,8 @@ public class ChatService {
                         return;
                     }
                     List<Message> historicoAnterior = List.copyOf(this.chatMemory.get(chaveMemoria));
-                    Set<ChatModuloRoteador.ModuloChat> modulos = moduloRoteador.resolverModulos(mensagemUsuario, historicoAnterior, paginaAtual);
+                    Set<ChatModuloRoteador.ModuloChat> modulos = moduloRoteador.resolverModulos(
+                            mensagemUsuario, historicoAnterior, paginaAtual, usuario.perfil());
                     ContextoPerfil contexto = montarContextoPerfil(usuario, modulos);
                     long inicioNs = System.nanoTime();
                     this.acaoPendenteService.iniciarTurno(usuario.uid(), chaveMemoria);
@@ -289,7 +301,7 @@ public class ChatService {
                         Flux<ChatResponse> fluxo = this.chatClient.prompt()
                                 .system(contexto.systemPrompt())
                                 .user(mensagemUsuario)
-                                .tools(contexto.ferramentas())
+                                .toolCallbacks(contexto.ferramentas())
                                 .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, chaveMemoria))
                                 .stream()
                                 .chatResponse();
@@ -470,30 +482,50 @@ public class ChatService {
         if (usuario == null || usuario.perfil() == null) {
             throw new AccessDeniedException("Usuário autenticado sem perfil definido para utilizar o assistente.");
         }
-        if (usuario.perfil() != PerfilUsuarioEnum.ADMIN) {
+        if (moduloRoteador.modulosPermitidosPara(usuario.perfil()).isEmpty()) {
             throw new AccessDeniedException(
-                    "A assistente Carollina AI ainda não está habilitada para o perfil " + usuario.perfil().name() + ".");
+                    "A assistente Carollina AI não está habilitada para o perfil " + usuario.perfil().name() + ".");
         }
     }
 
     private ContextoPerfil montarContextoPerfil(UsuarioAutenticado usuario, Set<ChatModuloRoteador.ModuloChat> modulos) {
-        List<Object> ferramentas = new ArrayList<>();
-        if (modulos.contains(ChatModuloRoteador.ModuloChat.ESTOQUE_PEDIDOS)) {
-            ferramentas.add(pedidoChatTools);
-            ferramentas.add(adminEstoqueChatTools);
+        Set<ChatModuloRoteador.ModuloChat> permitidos = moduloRoteador.modulosPermitidosPara(usuario.perfil());
+        Set<ChatModuloRoteador.ModuloChat> ativos = java.util.EnumSet.noneOf(ChatModuloRoteador.ModuloChat.class);
+        for (ChatModuloRoteador.ModuloChat m : modulos) {
+            if (permitidos.contains(m)) {
+                ativos.add(m);
+            }
         }
-        if (modulos.contains(ChatModuloRoteador.ModuloChat.FINANCEIRO)) {
-            ferramentas.add(adminFinanceiroChatTools);
+        if (ativos.isEmpty()) {
+            ativos.addAll(permitidos);
         }
-        if (modulos.contains(ChatModuloRoteador.ModuloChat.ESPACOS_RESERVAS)) {
-            ferramentas.add(adminEspacosChatTools);
+
+        List<Object> beansFerramentas = new ArrayList<>();
+        if (ativos.contains(ChatModuloRoteador.ModuloChat.ESTOQUE_PEDIDOS)) {
+            beansFerramentas.add(pedidoChatTools);
+            beansFerramentas.add(adminEstoqueChatTools);
         }
-        if (modulos.contains(ChatModuloRoteador.ModuloChat.CADASTROS)) {
-            ferramentas.add(adminCadastrosChatTools);
+        if (ativos.contains(ChatModuloRoteador.ModuloChat.FINANCEIRO)) {
+            beansFerramentas.add(adminFinanceiroChatTools);
         }
+        if (ativos.contains(ChatModuloRoteador.ModuloChat.ESPACOS_RESERVAS)) {
+            beansFerramentas.add(adminEspacosChatTools);
+        }
+        if (ativos.contains(ChatModuloRoteador.ModuloChat.CADASTROS)) {
+            beansFerramentas.add(adminCadastrosChatTools);
+        }
+
+        List<ToolCallback> callbacks = Arrays.asList(ToolCallbacks.from(beansFerramentas.toArray()));
+        if (usuario.perfil() != PerfilUsuarioEnum.ADMIN) {
+            callbacks = callbacks.stream()
+                    .filter(cb -> cb.getToolDefinition() == null
+                            || !FERRAMENTAS_EXCLUSIVAS_ADMIN.contains(cb.getToolDefinition().name()))
+                    .toList();
+        }
+
         return new ContextoPerfil(
-                montarPromptAdmin(usuario, modulos),
-                ferramentas.toArray()
+                montarPrompt(usuario, ativos, permitidos),
+                callbacks
         );
     }
 
@@ -661,7 +693,7 @@ public class ChatService {
     private String sanitizarParaPrompt(String valor, String fallback) {
         String origem = (valor != null && !valor.isBlank()) ? valor : fallback;
         if (origem == null) {
-            return "Administrador";
+            return "Usuário";
         }
         String limpo = origem.replaceAll("[\\r\\n\\t]+", " ")
                 .replaceAll("\\s{2,}", " ")
@@ -669,12 +701,17 @@ public class ChatService {
         if (limpo.length() > MAX_TAMANHO_NOME_PROMPT) {
             limpo = limpo.substring(0, MAX_TAMANHO_NOME_PROMPT);
         }
-        return limpo.isEmpty() ? "Administrador" : limpo;
+        return limpo.isEmpty() ? "Usuário" : limpo;
     }
 
-    private String montarPromptAdmin(UsuarioAutenticado usuario, Set<ChatModuloRoteador.ModuloChat> modulos) {
+    private String montarPrompt(
+            UsuarioAutenticado usuario,
+            Set<ChatModuloRoteador.ModuloChat> modulos,
+            Set<ChatModuloRoteador.ModuloChat> permitidos) {
         String nome = sanitizarParaPrompt(usuario.nome(), usuario.email());
         String email = sanitizarParaPrompt(usuario.email(), "não informado");
+        PerfilUsuarioEnum perfil = usuario.perfil();
+        boolean ehAdmin = perfil == PerfilUsuarioEnum.ADMIN;
         LocalDate hojeDate = LocalDate.now(FUSO_BRASIL);
         String hoje = hojeDate.format(FORMATO_DATA);
         String hojeIso = hojeDate.toString();
@@ -684,14 +721,15 @@ public class ChatService {
         boolean temFinanceiro = modulos.contains(ChatModuloRoteador.ModuloChat.FINANCEIRO);
         boolean temEspacos = modulos.contains(ChatModuloRoteador.ModuloChat.ESPACOS_RESERVAS);
         boolean temCadastros = modulos.contains(ChatModuloRoteador.ModuloChat.CADASTROS);
+        boolean temAlgumaEscrita = temEstoque || temEspacos;
 
         StringBuilder sb = new StringBuilder();
         sb.append("""
                 Você é a Carollina AI, assistente virtual inteligente do Clube Collina.
                 Data de hoje: %s (ISO: %s | Competência atual: %s).
-                Usuário logado: %s (%s) — Perfil: ADMIN.
+                Usuário logado: %s (%s) — Perfil: %s.
                 Atue com agilidade, precisão e cordialidade. NUNCA invente IDs ou valores que não vieram das ferramentas.
-                """.formatted(hoje, hojeIso, competenciaAtual, nome, email));
+                """.formatted(hoje, hojeIso, competenciaAtual, nome, email, perfil.name()));
 
         if (temEstoque) {
             sb.append("""
@@ -726,6 +764,9 @@ public class ChatService {
         }
 
         if (temEspacos) {
+            String linhaAcoesEspacos = ehAdmin
+                    ? "- Ações rápidas (TODAS passam por confirmação obrigatória em card): alterar estado do espaço (ATIVO, EM_MANUTENCAO ou INATIVO) -> 'alterarEstadoEspaco'; cancelar reserva confirmada pelo ID (até o dia anterior à data de uso) -> 'cancelarReserva'; adicionar bloco de exatamente 2 horas (LIVRE, TREINO ou MANUTENCAO) -> 'adicionarBlocoHorario'; remover bloco sem reservas -> 'removerBlocoHorario'."
+                    : "- Ações rápidas (TODAS passam por confirmação obrigatória em card): alterar estado do espaço (ATIVO, EM_MANUTENCAO ou INATIVO) -> 'alterarEstadoEspaco'; cancelar reserva confirmada pelo ID (até o dia anterior à data de uso) -> 'cancelarReserva'. Adicionar ou remover blocos de horário é restrito ao perfil ADMIN.";
             sb.append("""
 
                     Diretrizes de Espaços e Reservas:
@@ -733,34 +774,66 @@ public class ChatService {
                     - Disponibilidade de um espaço em uma data (YYYY-MM-DD; padrão hoje '%s') -> 'consultarDisponibilidadeEspaco'.
                     - Agenda consolidada de todos os espaços do dia (com reservas confirmadas e horários livres) -> 'consultarAgendaDoDia'.
                     - Reservas de um associado titular (por ID, CPF ou nome) -> 'listarReservasAssociado'.
-                    - Ações rápidas (TODAS passam por confirmação obrigatória em card): alterar estado do espaço (ATIVO, EM_MANUTENCAO ou INATIVO) -> 'alterarEstadoEspaco'; cancelar reserva confirmada pelo ID (até o dia anterior à data de uso) -> 'cancelarReserva'; adicionar bloco de exatamente 2 horas (LIVRE, TREINO ou MANUTENCAO) -> 'adicionarBlocoHorario'; remover bloco sem reservas -> 'removerBlocoHorario'.
+                    %s
                     - Novas reservas só podem ser feitas pelo próprio associado titular (perfil ASSOCIADO), e cadastro/edição/remoção de espaços deve ser feito diretamente na tela de Espaços.
-                    """.formatted(hojeIso));
+                    """.formatted(hojeIso, linhaAcoesEspacos));
         }
 
         if (temCadastros) {
+            String linhaUsuarios = ehAdmin
+                    ? "- Contas de acesso / usuários do sistema (filtros opcionais: perfil, status) -> 'listarUsuariosSistema'"
+                    : "- Consulta de contas de acesso / usuários do sistema é restrita ao perfil ADMIN.";
             sb.append("""
 
                     Diretrizes do Módulo de Cadastros (SOMENTE LEITURA):
                     - Listar associados titulares (filtros opcionais: situacao, categoria, plano) -> 'listarAssociados'
-                    - Ficha cadastral completa de um associado (por ID, CPF ou nome, incluindo plano, conta vinculada e dependentes) -> 'consultarAssociado'
+                    - Ficha cadastral completa de um associado (por ID, CPF ou nome, incluindo plano e dependentes) -> 'consultarAssociado'
                     - Dependentes de um associado (filtro opcional de status ATIVO/INATIVO e cota restante do plano) -> 'listarDependentesAssociado'
                     - Auditoria da regra dos 21 anos (dependentes ativos vencidos ou próximos de completar 21 anos) -> 'consultarDependentesLimiteIdade'
                     - Planos do clube (mensalidades, limites e quantidade de titulares em cada plano) -> 'listarPlanos'
-                    - Contas de acesso / usuários do sistema (filtros opcionais: perfil, status) -> 'listarUsuariosSistema'
-                    """);
+                    %s
+                    """.formatted(linhaUsuarios));
         }
 
+        sb.append("\nRegras invioláveis de segurança e estilo:\n");
+        if (!ehAdmin) {
+            sb.append("- ESCOPO DO PERFIL: o usuário logado tem perfil ")
+                    .append(perfil.name())
+                    .append(" com acesso apenas aos módulos: ")
+                    .append(descreverModulosPermitidos(permitidos))
+                    .append(". Se solicitar consultas ou ações de outros módulos ou operações restritas ao ADMIN, informe educadamente que o perfil atual não possui permissão.\n");
+        }
+        if (temAlgumaEscrita) {
+            sb.append("- CONFIRMAÇÃO OBRIGATÓRIA: toda alteração no banco (estoque, pedidos, espaços, blocos ou cancelamento de reserva) passa por confirmação em card interativo. Quando uma ferramenta retornar AGUARDANDO CONFIRMAÇÃO, NUNCA diga que já foi salvo — explique brevemente a ação e peça ao usuário para clicar em Confirmar ou Cancelar no card abaixo.\n");
+        }
+        if (permitidos.contains(ChatModuloRoteador.ModuloChat.FINANCEIRO) || permitidos.contains(ChatModuloRoteador.ModuloChat.ESTOQUE_PEDIDOS)) {
+            sb.append("- SEGURANÇA FINANCEIRA: no módulo financeiro e em pagamentos, você realiza APENAS consultas (somente leitura). Você NÃO registra, edita, cancela nem confirma pagamentos, movimentações financeiras, gastos avulsos, solicitações de gasto, fechamentos ou mensalidades. Se solicitado, explique que por segurança alterações financeiras devem ser feitas diretamente nas telas do sistema (Financeiro / Pedidos).\n");
+        }
+        if (permitidos.contains(ChatModuloRoteador.ModuloChat.CADASTROS)) {
+            sb.append("- CADASTROS SOMENTE LEITURA: no módulo de cadastros (associados, dependentes, planos e contas de acesso/perfis), você realiza APENAS consultas. Você NÃO cadastra, edita, suspende, inativa nem altera perfis ou senhas de usuários. Se solicitado, oriente o usuário a realizar a alteração diretamente na tela de Cadastros.\n");
+        }
         sb.append("""
-
-                Regras invioláveis de segurança e estilo:
-                - CONFIRMAÇÃO OBRIGATÓRIA: toda alteração no banco (estoque, pedidos, espaços, blocos ou cancelamento de reserva) passa por confirmação em card interativo. Quando uma ferramenta retornar AGUARDANDO CONFIRMAÇÃO, NUNCA diga que já foi salvo — explique brevemente a ação e peça ao administrador para clicar em Confirmar ou Cancelar no card abaixo.
-                - SEGURANÇA FINANCEIRA: no módulo financeiro e em pagamentos, você realiza APENAS consultas (somente leitura). Você NÃO registra, edita, cancela nem confirma pagamentos, movimentações financeiras, gastos avulsos, solicitações de gasto, fechamentos ou mensalidades. Se solicitado, explique que por segurança alterações financeiras devem ser feitas diretamente nas telas do sistema (Financeiro / Pedidos).
-                - CADASTROS SOMENTE LEITURA: no módulo de cadastros (associados, dependentes, planos e contas de acesso/perfis), você realiza APENAS consultas. Você NÃO cadastra, edita, suspende, inativa nem altera perfis ou senhas de usuários. Se solicitado, oriente o administrador a realizar a alteração diretamente na tela de Cadastros.
-                - Se alguma ferramenta retornar erro, explique com clareza ao administrador.
+                - Se alguma ferramenta retornar erro, explique com clareza ao usuário.
                 - Responda de forma curta, direta e bem organizada em tópicos simples (evite tabelas Markdown largas ou textos extensos, pois a leitura é em um painel lateral).
                 """);
 
         return sb.toString();
+    }
+
+    private String descreverModulosPermitidos(Set<ChatModuloRoteador.ModuloChat> permitidos) {
+        List<String> nomes = new ArrayList<>();
+        if (permitidos.contains(ChatModuloRoteador.ModuloChat.ESTOQUE_PEDIDOS)) {
+            nomes.add("Estoque e Pedidos");
+        }
+        if (permitidos.contains(ChatModuloRoteador.ModuloChat.FINANCEIRO)) {
+            nomes.add("Financeiro (somente leitura)");
+        }
+        if (permitidos.contains(ChatModuloRoteador.ModuloChat.ESPACOS_RESERVAS)) {
+            nomes.add("Espaços e Reservas");
+        }
+        if (permitidos.contains(ChatModuloRoteador.ModuloChat.CADASTROS)) {
+            nomes.add("Cadastros (somente leitura)");
+        }
+        return String.join(", ", nomes);
     }
 }

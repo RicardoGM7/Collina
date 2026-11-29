@@ -46,13 +46,14 @@ import static br.ufs.dcomp.collina.chat.tools.ChatToolFormatters.normalizarTexto
 import static br.ufs.dcomp.collina.chat.tools.ChatToolFormatters.parseDataOpcional;
 
 /**
- * Ferramentas do módulo de Espaços e Reservas para a Carollina AI (exclusivas para ADMIN).
+ * Ferramentas do módulo de Espaços e Reservas para a Carollina AI (ADMIN e RECEPCAO).
  * - Consultas (leitura): executadas imediatamente (espaços, blocos de 2h, disponibilidade, agenda do dia, reservas de associado).
- * - Ações rápidas do dia a dia (escrita): alterar estado do espaço, cancelar reserva e gerenciar blocos de horário —
- *   TODAS pré-validadas e registradas como ação pendente via ChatAcaoPendenteService (card de confirmação obrigatório).
+ * - Ações rápidas do dia a dia (escrita): alterar estado do espaço e cancelar reserva (ADMIN e RECEPCAO),
+ *   e gerenciar blocos de horário (exclusivo ADMIN — UC-GE05). TODAS pré-validadas e registradas como
+ *   ação pendente via ChatAcaoPendenteService (card de confirmação obrigatório).
  */
 @Component
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAnyRole('ADMIN', 'RECEPCAO')")
 public class AdminEspacosChatTools {
 
     private static final Logger log = LoggerFactory.getLogger(AdminEspacosChatTools.class);
@@ -395,6 +396,7 @@ public class AdminEspacosChatTools {
             detalhes.add("Ação: CONFIRMADA → CANCELADA (o bloco de horário voltará a ficar livre)");
 
             String uidProposta = obterUidUsuarioLogado();
+            PerfilUsuarioEnum perfilProposta = obterPerfilUsuarioLogado();
             return acaoPendenteService.proporAcao(
                     "Cancelar reserva #" + reserva.id(),
                     String.format("%s em %s (%s–%s) — %s",
@@ -410,7 +412,11 @@ public class AdminEspacosChatTools {
                         if (uidExecucao == null) {
                             uidExecucao = uidProposta;
                         }
-                        ReservaResponseDTO cancelada = reservaService.cancelar(PerfilUsuarioEnum.ADMIN, uidExecucao, reservaId);
+                        PerfilUsuarioEnum perfilExecucao = obterPerfilUsuarioLogado();
+                        if (perfilExecucao == null) {
+                            perfilExecucao = perfilProposta;
+                        }
+                        ReservaResponseDTO cancelada = reservaService.cancelar(perfilExecucao, uidExecucao, reservaId);
                         return String.format("Reserva #%d (%s em %s, %s às %s) cancelada com sucesso! O horário voltou a ficar disponível.",
                                 cancelada.id(),
                                 cancelada.espacoNome(),
@@ -425,6 +431,7 @@ public class AdminEspacosChatTools {
         }
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Tool(description = "Prepara a criação de um novo bloco de horário (exatamente 2 horas, sem sobreposição) em um espaço físico para confirmação do administrador em card interativo. Tipos aceitos: LIVRE (padrão), TREINO ou MANUTENCAO. Não grava no banco até o administrador clicar em Confirmar.")
     public String adicionarBlocoHorario(
             @ToolParam(description = "ID numérico ou nome do espaço físico") String espaco,
@@ -494,6 +501,7 @@ public class AdminEspacosChatTools {
         }
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Tool(description = "Prepara a remoção de um bloco de horário de um espaço físico para confirmação do administrador em card interativo. Blocos que já possuem reservas registradas não podem ser removidos. Não altera o banco até o administrador clicar em Confirmar.")
     public String removerBlocoHorario(
             @ToolParam(description = "ID numérico ou nome do espaço físico") String espaco,
@@ -793,5 +801,13 @@ public class AdminEspacosChatTools {
             return usuario.uid();
         }
         return null;
+    }
+
+    private PerfilUsuarioEnum obterPerfilUsuarioLogado() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getPrincipal() instanceof UsuarioAutenticado usuario && usuario.perfil() != null) {
+            return usuario.perfil();
+        }
+        return PerfilUsuarioEnum.ADMIN;
     }
 }

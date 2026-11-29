@@ -1,6 +1,7 @@
 package br.ufs.dcomp.collina.chat.service;
 
 import br.ufs.dcomp.collina.chat.service.ChatModuloRoteador.ModuloChat;
+import br.ufs.dcomp.collina.model.auth.PerfilUsuarioEnum;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
@@ -216,5 +217,50 @@ class ChatModuloRoteadorTest {
                 Set.of(ModuloChat.ESTOQUE_PEDIDOS, ModuloChat.FINANCEIRO, ModuloChat.ESPACOS_RESERVAS, ModuloChat.CADASTROS),
                 roteador.resolverModulos("Olá, tudo bem?", List.of(), "/admin")
         );
+    }
+
+    @Test
+    void respeitaPermissoesDeModulosPorPerfil() {
+        // ADMIN: todos os módulos
+        assertEquals(
+                Set.of(ModuloChat.ESTOQUE_PEDIDOS, ModuloChat.FINANCEIRO, ModuloChat.ESPACOS_RESERVAS, ModuloChat.CADASTROS),
+                roteador.modulosPermitidosPara(PerfilUsuarioEnum.ADMIN)
+        );
+
+        // RECEPCAO: somente CADASTROS e ESPACOS_RESERVAS (nunca vaza FINANCEIRO nem ESTOQUE_PEDIDOS)
+        assertEquals(
+                Set.of(ModuloChat.CADASTROS, ModuloChat.ESPACOS_RESERVAS),
+                roteador.modulosPermitidosPara(PerfilUsuarioEnum.RECEPCAO)
+        );
+        assertEquals(
+                Set.of(ModuloChat.ESPACOS_RESERVAS),
+                roteador.resolverModulos("Quais as reservas do associado Ricardo?", List.of(), "/reservas", PerfilUsuarioEnum.RECEPCAO)
+        );
+        assertEquals(
+                Set.of(ModuloChat.CADASTROS),
+                roteador.resolverModulos("Quais os planos do clube?", List.of(), "/cadastros", PerfilUsuarioEnum.RECEPCAO)
+        );
+        assertEquals(
+                Set.of(ModuloChat.CADASTROS, ModuloChat.ESPACOS_RESERVAS),
+                roteador.resolverModulos("Qual o saldo atual do clube e quais itens estão acabando?", List.of(), "/recepcao", PerfilUsuarioEnum.RECEPCAO)
+        );
+
+        // FINANCEIRO: sempre somente FINANCEIRO, independente do texto ou rota
+        assertEquals(
+                Set.of(ModuloChat.FINANCEIRO),
+                roteador.resolverModulos("Quais itens estão acabando no estoque?", List.of(), "/estoque", PerfilUsuarioEnum.FINANCEIRO)
+        );
+
+        // ESTOQUE: sempre somente ESTOQUE_PEDIDOS, independente do texto ou rota
+        assertEquals(
+                Set.of(ModuloChat.ESTOQUE_PEDIDOS),
+                roteador.resolverModulos("Qual o saldo atual do clube e quem está inadimplente?", List.of(), "/financeiro", PerfilUsuarioEnum.ESTOQUE)
+        );
+
+        // ASSOCIADO e ESCALA_RH: sem acesso à IA
+        assertEquals(Set.of(), roteador.modulosPermitidosPara(PerfilUsuarioEnum.ASSOCIADO));
+        assertEquals(Set.of(), roteador.resolverModulos("Ver cardápio", List.of(), "/associado", PerfilUsuarioEnum.ASSOCIADO));
+        assertEquals(Set.of(), roteador.modulosPermitidosPara(PerfilUsuarioEnum.ESCALA_RH));
+        assertEquals(Set.of(), roteador.modulosPermitidosPara(null));
     }
 }

@@ -146,9 +146,9 @@ public class ChatAcaoPendenteService {
         log.info("Ação pendente criada | acaoId={} | titulo='{}' | usuario={}", acaoId, titulo, ctx.usuarioUid());
 
         return String.format(
-                "AGUARDANDO CONFIRMAÇÃO DO ADMINISTRADOR: A ação '%s' (%s) foi preparada e será exibida no card de confirmação abaixo. "
+                "AGUARDANDO CONFIRMAÇÃO DO USUÁRIO: A ação '%s' (%s) foi preparada e será exibida no card de confirmação abaixo. "
                         + "NENHUMA alteração foi gravada no banco de dados ainda. "
-                        + "Informe brevemente o que será feito e peça para o administrador clicar em Confirmar ou Cancelar no card.",
+                        + "Informe brevemente o que será feito e peça para o usuário clicar em Confirmar ou Cancelar no card.",
                 titulo, descricao
         );
     }
@@ -198,7 +198,7 @@ public class ChatAcaoPendenteService {
             try {
                 String resultado = removida.executor().get();
                 registrarNaMemoria(removida.chaveMemoria(),
-                        "[Ação confirmada pelo administrador] " + removida.dto().titulo() + " -> " + resultado);
+                        "[Ação confirmada pelo usuário] " + removida.dto().titulo() + " -> " + resultado);
                 log.info("Ação confirmada e executada | acaoId={} | titulo='{}' | usuario={}",
                         acaoId, removida.dto().titulo(), usuario.uid());
                 return new ResultadoAcaoDTO(acaoId, "CONFIRMADA", resultado, false);
@@ -240,8 +240,8 @@ public class ChatAcaoPendenteService {
             }
 
             registrarNaMemoria(removida.chaveMemoria(),
-                    "[Ação cancelada pelo administrador] Nenhuma alteração foi feita para: " + removida.dto().titulo());
-            log.info("Ação cancelada pelo administrador | acaoId={} | titulo='{}' | usuario={}",
+                    "[Ação cancelada pelo usuário] Nenhuma alteração foi feita para: " + removida.dto().titulo());
+            log.info("Ação cancelada pelo usuário | acaoId={} | titulo='{}' | usuario={}",
                     acaoId, removida.dto().titulo(), usuario.uid());
 
             return new ResultadoAcaoDTO(

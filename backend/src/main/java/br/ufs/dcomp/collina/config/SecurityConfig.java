@@ -127,9 +127,9 @@ public class SecurityConfig {
                         // Consulta de reservas por associado: recepção e administrador
                         .requestMatchers("/api/reservas/**").hasAnyRole("ADMIN", "RECEPCAO")
 
-                        // Assistente IA (Carollina AI): foco inicial no perfil ADMIN.
-                        // Quando as permissões de ASSOCIADO e demais perfis forem definidas, expandir esta regra.
-                        .requestMatchers("/api/chat/**").hasRole("ADMIN")
+                        // Assistente IA (Carollina AI): ADMIN (todos os módulos), RECEPCAO (cadastros e espaços/reservas),
+                        // FINANCEIRO (financeiro somente leitura) e ESTOQUE (estoque e pedidos). ASSOCIADO e ESCALA_RH sem acesso.
+                        .requestMatchers("/api/chat/**").hasAnyRole("ADMIN", "RECEPCAO", "FINANCEIRO", "ESTOQUE")
 
                         // Módulo de funcionários e escalas:
                         // 1. Ações de escrita exclusivas do Administrador:

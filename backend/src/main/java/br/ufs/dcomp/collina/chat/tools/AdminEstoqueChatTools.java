@@ -36,13 +36,13 @@ import static br.ufs.dcomp.collina.chat.tools.ChatToolFormatters.normalizarTexto
 import static br.ufs.dcomp.collina.chat.tools.ChatToolFormatters.parseDataOpcional;
 
 /**
- * Ferramentas administrativas de estoque, produtos, categorias e pedidos disponíveis exclusivamente para ADMIN.
+ * Ferramentas administrativas de estoque, produtos, categorias e pedidos disponíveis para ADMIN e ESTOQUE.
  * - Consultas (leitura): executadas imediatamente.
  * - Alterações no banco (escrita): pré-validadas e registradas como ação pendente
  *   via ChatAcaoPendenteService (padrão Human-in-the-Loop).
  */
 @Component
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAnyRole('ADMIN', 'ESTOQUE')")
 public class AdminEstoqueChatTools {
 
     private static final Logger log = LoggerFactory.getLogger(AdminEstoqueChatTools.class);

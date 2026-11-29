@@ -31,16 +31,13 @@ import static br.ufs.dcomp.collina.chat.tools.ChatToolFormatters.formatarMoeda;
 import static br.ufs.dcomp.collina.chat.tools.ChatToolFormatters.normalizarTexto;
 
 /**
- * Ferramentas de cardápio e pedidos para o assistente IA.
+ * Ferramentas de cardápio e pedidos para o assistente IA (ADMIN e ESTOQUE).
  * - Consultas (leitura): executadas imediatamente.
  * - Alterações no banco (escrita): pré-validadas e registradas como ação pendente
  *   via ChatAcaoPendenteService (padrão Human-in-the-Loop).
- *
- * Restrito a ADMIN como defesa em profundidade: quando o perfil ASSOCIADO for habilitado
- * no chat, separar ferramentas de cardápio das operações de pedido e validar titularidade.
  */
 @Component
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAnyRole('ADMIN', 'ESTOQUE')")
 public class PedidoChatTools {
 
     private static final Logger log = LoggerFactory.getLogger(PedidoChatTools.class);

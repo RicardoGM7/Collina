@@ -23,6 +23,7 @@ import { useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { getApiErrorMessage } from '../../services/api'
 import { chatService, type AcaoPendenteDTO } from '../../services/chatService'
+import type { PerfilUsuario } from '../../types/user'
 import { emitirAcaoChatConfirmada } from '../../utils/chatEvents'
 import './ChatSidebar.css'
 
@@ -48,50 +49,89 @@ interface ChatMessage {
   acoes?: AcaoPendenteUi[]
 }
 
-const SUGESTOES_PADRAO = [
+const SUGESTOES_PADRAO_ADMIN = [
   'Qual o saldo do clube?',
   'Agenda dos espaços hoje',
   'Quais itens estão acabando?',
   'Pedidos em aberto',
 ]
 
-function obterSugestoesContextuais(pathname: string): string[] {
+const SUGESTOES_FINANCEIRO = [
+  'Qual o saldo do clube?',
+  'Listar inadimplentes',
+  'Fechamento financeiro do mês',
+  'Solicitações de gasto pendentes',
+]
+
+const SUGESTOES_ESTOQUE = [
+  'Quais itens estão acabando?',
+  'Valor total em estoque hoje',
+  'Ver catálogo completo de produtos',
+  'Últimas movimentações de estoque',
+]
+
+const SUGESTOES_PEDIDOS = [
+  'Pedidos em aberto',
+  'Pedidos de hoje',
+  'Ver cardápio disponível',
+  'Quais itens estão acabando?',
+]
+
+const SUGESTOES_ESPACOS = [
+  'Agenda dos espaços hoje',
+  'Listar todos os espaços',
+  'Quais espaços estão em manutenção?',
+  'Blocos de horário da quadra',
+]
+
+function obterSugestoesContextuais(
+  pathname: string,
+  perfil?: PerfilUsuario | null,
+): string[] {
   const rota = pathname.toLowerCase()
 
-  if (rota.includes('/financeiro') || rota.includes('/mensalidades')) {
+  if (perfil === 'FINANCEIRO') {
+    return SUGESTOES_FINANCEIRO
+  }
+
+  if (perfil === 'ESTOQUE') {
+    return rota.includes('/pedidos') ? SUGESTOES_PEDIDOS : SUGESTOES_ESTOQUE
+  }
+
+  if (perfil === 'RECEPCAO') {
+    if (rota.includes('/espacos') || rota.includes('/reservas')) {
+      return SUGESTOES_ESPACOS
+    }
+    if (rota.includes('/cadastros')) {
+      return [
+        'Quantos associados ativos temos?',
+        'Dependentes no limite de 21 anos',
+        'Listar planos do clube',
+        'Consultar ficha de um associado',
+      ]
+    }
     return [
-      'Qual o saldo do clube?',
-      'Listar inadimplentes',
-      'Fechamento financeiro do mês',
-      'Solicitações de gasto pendentes',
+      'Agenda dos espaços hoje',
+      'Quantos associados ativos temos?',
+      'Dependentes no limite de 21 anos',
+      'Listar todos os espaços',
     ]
+  }
+
+  if (rota.includes('/financeiro') || rota.includes('/mensalidades')) {
+    return SUGESTOES_FINANCEIRO
   }
 
   if (rota.includes('/estoque')) {
-    return [
-      'Quais itens estão acabando?',
-      'Valor total em estoque hoje',
-      'Ver catálogo completo de produtos',
-      'Últimas movimentações de estoque',
-    ]
+    return SUGESTOES_ESTOQUE
   }
 
   if (rota.includes('/pedidos')) {
-    return [
-      'Pedidos em aberto',
-      'Pedidos de hoje',
-      'Ver cardápio disponível',
-      'Quais itens estão acabando?',
-    ]
+    return SUGESTOES_PEDIDOS
   }
 
   if (rota.includes('/espacos') || rota.includes('/reservas')) {
-    return [
-      'Agenda dos espaços hoje',
-      'Listar todos os espaços',
-      'Quais espaços estão em manutenção?',
-      'Blocos de horário da quadra',
-    ]
+    return SUGESTOES_ESPACOS
   }
 
   if (rota.includes('/cadastros')) {
@@ -103,20 +143,38 @@ function obterSugestoesContextuais(pathname: string): string[] {
     ]
   }
 
-  return SUGESTOES_PADRAO
+  return SUGESTOES_PADRAO_ADMIN
 }
 
 function staggerStyle(index: number): CSSProperties {
   return { '--stagger-index': index } as CSSProperties
 }
 
-function criarMensagemInicial(nomeUsuario?: string | null): ChatMessage {
+function criarMensagemInicial(
+  nomeUsuario?: string | null,
+  perfil?: PerfilUsuario | null,
+): ChatMessage {
   const primeiroNome = nomeUsuario?.trim().split(/\s+/)[0]
   const saudacao = primeiroNome ? `Olá, ${primeiroNome}!` : 'Olá!'
+
+  let descricao =
+    'Posso consultar financeiro, cadastros (associados, dependentes, planos e usuários), agenda de espaços e reservas (com ações rápidas), além de estoque, cardápio, produtos e pedidos.'
+
+  if (perfil === 'RECEPCAO') {
+    descricao =
+      'Posso consultar cadastros (associados, dependentes e planos), verificar a agenda de espaços e reservas e auxiliar em ações rápidas (alterar estado de espaços e cancelar reservas).'
+  } else if (perfil === 'FINANCEIRO') {
+    descricao =
+      'Posso consultar o financeiro do clube (saldo, histórico de movimentações, fechamento mensal, inadimplentes, solicitações de gasto, mensalidades e pagamentos).'
+  } else if (perfil === 'ESTOQUE') {
+    descricao =
+      'Posso consultar o estoque, exibir o cardápio e auxiliar na gestão de produtos, categorias, movimentações e pedidos.'
+  }
+
   return {
     id: 'welcome',
     role: 'ai',
-    text: `${saudacao} Sou a Carollina AI. Posso consultar financeiro, cadastros (associados, dependentes, planos e usuários), agenda de espaços e reservas (com ações rápidas), além de estoque, cardápio, produtos e pedidos. Como posso ajudar?`,
+    text: `${saudacao} Sou a Carollina AI. ${descricao} Como posso ajudar?`,
   }
 }
 
@@ -215,7 +273,7 @@ export function ChatSidebar() {
   const [conversaId, setConversaId] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
-    criarMensagemInicial(usuario?.nome),
+    criarMensagemInicial(usuario?.nome, usuario?.perfil),
   ])
 
   const sidebarRef = useRef<HTMLElement>(null)
@@ -227,15 +285,15 @@ export function ChatSidebar() {
 
   const temMensagemStreaming = messages.some((m) => m.isStreaming)
 
-  // Reinicia a conversa ao trocar de usuário logado
+  // Reinicia a conversa ao trocar de usuário logado ou perfil
   useEffect(() => {
     streamAbortRef.current?.abort()
     streamAbortRef.current = null
     setConversaId(null)
-    setMessages([criarMensagemInicial(usuario?.nome)])
+    setMessages([criarMensagemInicial(usuario?.nome, usuario?.perfil)])
     setInput('')
     setIsLoading(false)
-  }, [usuario?.uid, usuario?.nome])
+  }, [usuario?.uid, usuario?.nome, usuario?.perfil])
 
   // Rolagem automática para a última mensagem (instantânea durante streaming para evitar engasgos)
   useEffect(() => {
@@ -318,7 +376,7 @@ export function ChatSidebar() {
       void chatService.limparConversa(conversaId).catch(() => undefined)
     }
     setConversaId(null)
-    setMessages([criarMensagemInicial(usuario?.nome)])
+    setMessages([criarMensagemInicial(usuario?.nome, usuario?.perfil)])
     setInput('')
     inputRef.current?.focus()
   }
@@ -800,17 +858,19 @@ export function ChatSidebar() {
 
           {mostrarSugestoes && (
             <div className="chat-suggestions">
-              {obterSugestoesContextuais(pathname).map((item, idx) => (
-                <button
-                  key={`${pathname}-${item}`}
-                  type="button"
-                  className="chat-chip chat-stagger-item"
-                  style={staggerStyle(1 + idx)}
-                  onClick={() => void enviarMensagem(item)}
-                >
-                  {item}
-                </button>
-              ))}
+              {obterSugestoesContextuais(pathname, usuario?.perfil).map(
+                (item, idx) => (
+                  <button
+                    key={`${usuario?.perfil ?? 'anon'}-${pathname}-${item}`}
+                    type="button"
+                    className="chat-chip chat-stagger-item"
+                    style={staggerStyle(1 + idx)}
+                    onClick={() => void enviarMensagem(item)}
+                  >
+                    {item}
+                  </button>
+                ),
+              )}
             </div>
           )}
 

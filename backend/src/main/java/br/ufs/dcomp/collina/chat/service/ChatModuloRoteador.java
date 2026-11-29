@@ -1,5 +1,6 @@
 package br.ufs.dcomp.collina.chat.service;
 
+import br.ufs.dcomp.collina.model.auth.PerfilUsuarioEnum;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.stereotype.Component;
 
@@ -73,6 +74,46 @@ public class ChatModuloRoteador {
     private static final List<String> TERMOS_ASSOCIADO = List.of(
             "associad", "titular", "cpf"
     );
+
+    /**
+     * Define os módulos do chat autorizados para cada perfil do Spring Security.
+     * - ADMIN: todos os módulos
+     * - RECEPCAO: cadastros e espaços/reservas
+     * - FINANCEIRO: financeiro (somente leitura)
+     * - ESTOQUE: estoque e pedidos
+     * - ASSOCIADO / ESCALA_RH: sem acesso ao assistente
+     */
+    public Set<ModuloChat> modulosPermitidosPara(PerfilUsuarioEnum perfil) {
+        if (perfil == null) {
+            return EnumSet.noneOf(ModuloChat.class);
+        }
+        return switch (perfil) {
+            case ADMIN -> EnumSet.allOf(ModuloChat.class);
+            case RECEPCAO -> EnumSet.of(ModuloChat.CADASTROS, ModuloChat.ESPACOS_RESERVAS);
+            case FINANCEIRO -> EnumSet.of(ModuloChat.FINANCEIRO);
+            case ESTOQUE -> EnumSet.of(ModuloChat.ESTOQUE_PEDIDOS);
+            case ASSOCIADO, ESCALA_RH -> EnumSet.noneOf(ModuloChat.class);
+        };
+    }
+
+    public Set<ModuloChat> resolverModulos(
+            String mensagemAtual,
+            List<Message> historico,
+            String paginaAtual,
+            PerfilUsuarioEnum perfil) {
+        Set<ModuloChat> permitidos = modulosPermitidosPara(perfil);
+        if (permitidos.isEmpty()) {
+            return EnumSet.noneOf(ModuloChat.class);
+        }
+        // Perfis com um único módulo (FINANCEIRO, ESTOQUE) recebem sempre apenas o seu módulo autorizado
+        if (permitidos.size() == 1) {
+            return EnumSet.copyOf(permitidos);
+        }
+
+        Set<ModuloChat> detectados = EnumSet.copyOf(resolverModulos(mensagemAtual, historico, paginaAtual));
+        detectados.retainAll(permitidos);
+        return detectados.isEmpty() ? EnumSet.copyOf(permitidos) : detectados;
+    }
 
     public Set<ModuloChat> resolverModulos(String mensagemAtual, List<Message> historico, String paginaAtual) {
         // 1. Sinais explícitos (exclusivos) na mensagem atual têm prioridade absoluta

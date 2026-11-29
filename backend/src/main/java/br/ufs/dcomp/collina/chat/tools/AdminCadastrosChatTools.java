@@ -10,6 +10,7 @@ import br.ufs.dcomp.collina.model.associados.SituacaoCadastralEnum;
 import br.ufs.dcomp.collina.model.associados.StatusVinculoEnum;
 import br.ufs.dcomp.collina.model.associados.TipoPlanoEnum;
 import br.ufs.dcomp.collina.model.auth.PerfilUsuarioEnum;
+import br.ufs.dcomp.collina.model.auth.UsuarioAutenticado;
 import br.ufs.dcomp.collina.service.associados.AssociadoService;
 import br.ufs.dcomp.collina.service.associados.PlanoService;
 import br.ufs.dcomp.collina.service.associados.VinculoDependenciaService;
@@ -20,6 +21,8 @@ import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
@@ -43,11 +46,11 @@ import static br.ufs.dcomp.collina.chat.tools.ChatToolFormatters.normalizarTexto
 
 /**
  * Ferramentas ESTRITAMENTE SOMENTE LEITURA (GET) do módulo de Cadastros (associados, dependentes,
- * planos e contas de acesso) para a Carollina AI (exclusivo para ADMIN).
+ * planos e contas de acesso) para a Carollina AI (ADMIN e RECEPCAO; contas de acesso restritas a ADMIN).
  * Nenhuma operação de criação, edição, alteração de situação/perfil ou inativação é exposta aqui.
  */
 @Component
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAnyRole('ADMIN', 'RECEPCAO')")
 public class AdminCadastrosChatTools {
 
     private static final Logger log = LoggerFactory.getLogger(AdminCadastrosChatTools.class);
@@ -415,6 +418,7 @@ public class AdminCadastrosChatTools {
     // 4. Contas de Acesso / Usuários (Somente Leitura)
     // ==========================================
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Tool(description = "Lista as contas de acesso cadastradas no sistema (tb_usuario) com filtros opcionais por perfil (ADMIN, RECEPCAO, FINANCEIRO, ESTOQUE, ESCALA_RH, ASSOCIADO) e status (ATIVO ou INATIVO). Estritamente somente leitura (nunca expõe senhas nem altera perfis).")
     public String listarUsuariosSistema(
             @ToolParam(required = false, description = "Filtro opcional de perfil: ADMIN, RECEPCAO, FINANCEIRO, ESTOQUE, ESCALA_RH ou ASSOCIADO") String perfil,
@@ -553,7 +557,8 @@ public class AdminCadastrosChatTools {
         if (usuarioId == null || usuarioId.isBlank()) {
             return "Não vinculada";
         }
-        if (usuarioService != null) {
+        // Detalhes da tabela tb_usuario (e-mail/perfil/status de acesso) ficam restritos ao ADMIN
+        if (usuarioService != null && podeVisualizarDetalhesConta()) {
             try {
                 Optional<UsuarioResponseDTO> conta = usuarioService.listarSomenteLeitura().stream()
                         .filter(u -> u != null && usuarioId.equals(u.uid()))
@@ -570,6 +575,14 @@ public class AdminCadastrosChatTools {
             }
         }
         return "Vinculada";
+    }
+
+    private boolean podeVisualizarDetalhesConta() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !(auth.getPrincipal() instanceof UsuarioAutenticado usuario)) {
+            return true; // Testes unitários sem SecurityContext
+        }
+        return usuario.perfil() == PerfilUsuarioEnum.ADMIN;
     }
 
     private void anexarLinhaVinculo(StringBuilder sb, VinculoDependenciaResponseDTO v, LocalDate hoje) {

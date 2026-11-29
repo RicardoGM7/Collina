@@ -6,10 +6,17 @@ import {
   useMeuCadastro,
 } from '../../features/associados/MeuCadastroContext'
 import { ProfileModal } from '../../features/associados/ProfileModal'
-import { PERFIL_LABEL } from '../../types/user'
+import { PERFIL_LABEL, type PerfilUsuario } from '../../types/user'
 import { Navbar } from '../Navbar/Navbar'
 import { ChatSidebar } from '../Sidebar/ChatSidebar'
 import './MainLayout.css'
+
+const PERFIS_COM_CHAT: readonly PerfilUsuario[] = [
+  'ADMIN',
+  'RECEPCAO',
+  'FINANCEIRO',
+  'ESTOQUE',
+]
 
 interface MainLayoutProps {
   children?: ReactNode
@@ -50,8 +57,8 @@ function MainLayoutShell({ children, userName, userRole }: MainLayoutProps) {
 
       <div className="app-body">
         <main className="app-main">{children ?? <Outlet />}</main>
-        {/* Carollina AI habilitada inicialmente para ADMIN; expandir quando as permissões do ASSOCIADO e demais perfis forem definidas */}
-        {usuario?.perfil === 'ADMIN' && <ChatSidebar />}
+        {/* Carollina AI habilitada para ADMIN, RECEPCAO, FINANCEIRO e ESTOQUE (ASSOCIADO e ESCALA_RH sem acesso) */}
+        {usuario && PERFIS_COM_CHAT.includes(usuario.perfil) && <ChatSidebar />}
       </div>
 
       <ProfileModal

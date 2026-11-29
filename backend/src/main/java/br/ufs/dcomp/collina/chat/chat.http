@@ -1,10 +1,10 @@
 ### ====================================================================
 ### TESTES DO CHAT COM IA (GOOGLE GEMINI + SPRING AI)
-### Módulo: Collina Chat (Carollina AI — Perfil ADMIN)
+### Módulo: Collina Chat (Carollina AI — ADMIN, RECEPCAO, FINANCEIRO, ESTOQUE)
 ### ====================================================================
 
 @baseUrl = http://localhost:8080/api/chat
-# Cole aqui o ID Token JWT do Firebase de um usuário com perfil ADMIN
+# Cole aqui o ID Token JWT do Firebase (ADMIN, RECEPCAO, FINANCEIRO ou ESTOQUE; ASSOCIADO/ESCALA_RH -> 403)
 @token = COLE_SEU_FIREBASE_ID_TOKEN_AQUI
 # Preencha com o acaoId retornado em acoesPendentes para testar confirmação/cancelamento
 @acaoId = COLE_O_ACAO_ID_AQUI
