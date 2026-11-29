@@ -123,7 +123,7 @@ export interface MovimentacaoResponse {
   dataHora: string
   situacao: SituacaoMovimentacao
   pagamentoId: number | null
-  funcionarioId: number | null
+  usuarioId: number | null
 }
 
 export interface SolicitacaoResponse {
@@ -133,7 +133,7 @@ export interface SolicitacaoResponse {
   prioridade: PrioridadeGasto
   status: StatusSolicitacaoGasto
   dataSolicitacao: string
-  funcionarioId: number | null
+  usuarioId: number | null
 }
 
 export interface RelatorioFechamentoCategoria {

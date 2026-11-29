@@ -15,6 +15,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import br.ufs.dcomp.collina.dto.financeiro.ConfirmacaoManualRequest;
 import br.ufs.dcomp.collina.dto.financeiro.PagamentoResponseDTO;
 import br.ufs.dcomp.collina.model.associados.Associado;
+import br.ufs.dcomp.collina.model.auth.PerfilUsuarioEnum;
+import br.ufs.dcomp.collina.model.auth.UsuarioAutenticado;
 import br.ufs.dcomp.collina.model.financeiro.FormaPagamentoEnum;
 import br.ufs.dcomp.collina.model.financeiro.Mensalidade;
 import br.ufs.dcomp.collina.model.financeiro.Pagamento;
@@ -22,7 +24,7 @@ import br.ufs.dcomp.collina.model.financeiro.StatusMensalidadeEnum;
 import br.ufs.dcomp.collina.model.financeiro.StatusTransacaoEnum;
 import br.ufs.dcomp.collina.repository.financeiro.MensalidadeRepository;
 import br.ufs.dcomp.collina.repository.financeiro.PagamentoRepository;
-import br.ufs.dcomp.collina.service.financeiro.integracao.VerificadorDeFuncionario;
+import br.ufs.dcomp.collina.service.financeiro.integracao.VerificadorDeUsuario;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -41,7 +43,7 @@ class PagamentoServiceTest {
     private MovimentacaoFinanceiraService movimentacaoFinanceiraService;
 
     @Mock
-    private VerificadorDeFuncionario verificadorDeFuncionario;
+    private VerificadorDeUsuario verificadorDeUsuario;
 
     @InjectMocks
     private PagamentoService pagamentoService;
@@ -128,7 +130,8 @@ class PagamentoServiceTest {
         });
 
         ConfirmacaoManualRequest req = new ConfirmacaoManualRequest(new BigDecimal("200.00"), FormaPagamentoEnum.PIX);
-        PagamentoResponseDTO resposta = pagamentoService.confirmarManualmente(10L, req, 1L);
+        UsuarioAutenticado admin = new UsuarioAutenticado("uid-admin", "admin@collina.com", "Admin", PerfilUsuarioEnum.ADMIN, true);
+        PagamentoResponseDTO resposta = pagamentoService.confirmarManualmente(10L, req, admin);
 
         assertNotNull(resposta.comprovante(), "Comprovante não deve ser nulo");
         assertTrue(resposta.comprovante().startsWith("MANUAL-"), "Comprovante deve ter prefixo MANUAL-");
@@ -152,9 +155,10 @@ class PagamentoServiceTest {
         when(mensalidadeRepository.buscarPorIdParaAtualizar(11L)).thenReturn(Optional.of(mensalidade));
 
         ConfirmacaoManualRequest req = new ConfirmacaoManualRequest(new BigDecimal("999.00"), FormaPagamentoEnum.PIX);
+        UsuarioAutenticado admin = new UsuarioAutenticado("uid-admin", "admin@collina.com", "Admin", PerfilUsuarioEnum.ADMIN, true);
 
         assertThrows(IllegalArgumentException.class,
-                () -> pagamentoService.confirmarManualmente(11L, req, 1L));
+                () -> pagamentoService.confirmarManualmente(11L, req, admin));
 
         // Status não deve ter mudado
         assertEquals(statusAntes, mensalidade.getStatusMensalidade(),
