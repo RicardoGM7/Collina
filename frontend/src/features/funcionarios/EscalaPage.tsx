@@ -222,28 +222,18 @@ export function EscalaPage() {
     return new Set(alocacoesDoDia.map((a) => a.funcionarioId))
   }, [alocacoesDoDia])
 
-  // 1. Alocados (Quadrante Superior Direito)
+  // 1. Alocados (Quadrante Superior Direito) — somente funcionários COM alocação na escala do dia
   const listaAlocados = useMemo(() => {
-    if (alocacoesDoDia.length > 0) {
-      return alocacoesDoDia.map((aloc) => {
-        const func = funcionarios.find((f) => f.id === aloc.funcionarioId)
-        return {
-          id: aloc.funcionarioId,
-          nome: aloc.nomeFuncionario,
-          cargo: aloc.cargoFuncionario || func?.cargo || 'Colaborador',
-          statusLabel: 'Livre',
-          alocacao: aloc,
-        }
-      })
-    }
-    // Se ainda não houver alocações reais cadastradas, exibe os 6 colaboradores do protótipo
-    return DEMO_FUNCIONARIOS.slice(0, 6).map((f) => ({
-      id: f.id,
-      nome: f.nome,
-      cargo: `${f.cargo} • Disponível`,
-      statusLabel: 'Livre',
-      alocacao: null,
-    }))
+    return alocacoesDoDia.map((aloc) => {
+      const func = funcionarios.find((f) => f.id === aloc.funcionarioId)
+      return {
+        id: aloc.funcionarioId,
+        nome: aloc.nomeFuncionario,
+        cargo: aloc.cargoFuncionario || func?.cargo || 'Colaborador',
+        statusLabel: aloc.presencaRegistrada ? 'Presente' : 'Livre',
+        alocacao: aloc,
+      }
+    })
   }, [alocacoesDoDia, funcionarios])
 
   // 2. Não Alocados (Quadrante Inferior Esquerdo)
@@ -570,11 +560,16 @@ export function EscalaPage() {
             <div className="escala-section-header">
               <h3 className="escala-section-title">Alocados</h3>
               <p className="escala-section-subtitle">
-                Funcionários disponíveis para alocação nos turnos da escala.
+                Funcionários escalados para os turnos do dia.
               </p>
             </div>
 
             <div className="escala-cards-list">
+              {listaAlocados.length === 0 && (
+                <div className="escala-empty-state">
+                  <p>Nenhum funcionário alocado nesta data.</p>
+                </div>
+              )}
               {listaAlocados.map((item) => (
                 <div
                   key={item.id}
