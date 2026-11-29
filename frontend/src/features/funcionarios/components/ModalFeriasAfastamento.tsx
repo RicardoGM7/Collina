@@ -131,7 +131,7 @@ export function ModalFeriasAfastamento({
               onChange={(e) => setTipoFerias(e.target.value as TipoFerias)}
             >
               <option value="REGULAR">Regular (30 dias ou período normal)</option>
-              <option value="COLETIVA">Coletiva</option>
+              <option value="COLETIVAS">Coletivas</option>
               <option value="ABONO">Abono Pecuniário</option>
             </select>
           </div>
@@ -144,9 +144,8 @@ export function ModalFeriasAfastamento({
               onChange={(e) => setTipoAfastamento(e.target.value as TipoAfastamento)}
             >
               <option value="MEDICO">Médico (Atestado / Doença)</option>
-              <option value="MATERNIDADE">Licença Maternidade</option>
-              <option value="PATERNIDADE">Licença Paternidade</option>
-              <option value="JURIDICO">Jurídico / Judicial</option>
+              <option value="LICENCA_MATERNIDADE">Licença Maternidade</option>
+              <option value="LICENCA_PATERNIDADE">Licença Paternidade</option>
               <option value="OUTROS">Outros Motivos</option>
             </select>
           </div>

@@ -365,7 +365,22 @@ public class UsuarioService {
             statusInicial = StatusUsuarioEnum.INATIVO;
         }
 
-        Usuario novo = new Usuario();
+        Optional<Usuario> existentePorEmail = usuarioRepository.findByEmailIgnoreCase(email);
+        Usuario novo;
+        if (existentePorEmail.isPresent()) {
+            Usuario orfao = existentePorEmail.get();
+            boolean contaAntigaRemovida = !existeNoFirebase(orfao.getFirebaseUid());
+            boolean semVinculoAssociado = orfao.getPessoa() == null
+                    && associadoRepository.findByUsuarioId(orfao.getFirebaseUid()).isEmpty();
+            if (contaAntigaRemovida && semVinculoAssociado && orfao.getPerfil() == PerfilUsuarioEnum.ASSOCIADO) {
+                // Reaproveita registro órfão deixado por tentativa anterior de autocadastro que falhou
+                novo = orfao;
+            } else {
+                throw new IllegalStateException("Já existe um usuário cadastrado com este e-mail.");
+            }
+        } else {
+            novo = new Usuario();
+        }
         novo.setFirebaseUid(fbUser.getUid());
         novo.setEmail(email);
         String nome = fbUser.getDisplayName();
@@ -390,6 +405,18 @@ public class UsuarioService {
         try {
             return firebaseAuth.getUser(uid);
         } catch (FirebaseAuthException e) {
+            throw traduzir(e);
+        }
+    }
+
+    private boolean existeNoFirebase(String uid) {
+        try {
+            firebaseAuth.getUser(uid);
+            return true;
+        } catch (FirebaseAuthException e) {
+            if (e.getAuthErrorCode() == AuthErrorCode.USER_NOT_FOUND) {
+                return false;
+            }
             throw traduzir(e);
         }
     }

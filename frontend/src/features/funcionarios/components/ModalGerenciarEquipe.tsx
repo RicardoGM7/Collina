@@ -495,7 +495,7 @@ export function ModalGerenciarEquipe({
                             padding: '8px 12px',
                             borderRadius: '10px',
                             border: '1px solid #E2E8F0',
-                            backgroundColor: c.ativo ? '#F0FDF4' : '#F8FAFC',
+                            backgroundColor: c.vigente ? '#F0FDF4' : '#F8FAFC',
                             fontSize: '12px',
                             display: 'flex',
                             justifyContent: 'space-between',
@@ -511,7 +511,7 @@ export function ModalGerenciarEquipe({
                             </div>
                           </div>
 
-                          {c.ativo && !mostrandoRescisao && (
+                          {c.vigente && !mostrandoRescisao && (
                             <button
                               type="button"
                               className="escala-btn-danger"

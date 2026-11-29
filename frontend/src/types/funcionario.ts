@@ -10,7 +10,7 @@ export interface RelacaoContratual {
   salario: number
   dataInicio: string
   dataFim?: string | null
-  ativo?: boolean
+  vigente: boolean
 }
 
 export interface EncerramentoContratoDTO {
@@ -140,7 +140,7 @@ export interface AusenciaRequestDTO {
   motivo: string
 }
 
-export type TipoFerias = 'REGULAR' | 'COLETIVA' | 'ABONO'
+export type TipoFerias = 'REGULAR' | 'COLETIVAS' | 'ABONO'
 
 export interface Ferias {
   id: number
@@ -159,9 +159,8 @@ export interface FeriasRequestDTO {
 
 export type TipoAfastamento =
   | 'MEDICO'
-  | 'MATERNIDADE'
-  | 'PATERNIDADE'
-  | 'JURIDICO'
+  | 'LICENCA_MATERNIDADE'
+  | 'LICENCA_PATERNIDADE'
   | 'OUTROS'
 
 export interface Afastamento {
@@ -187,19 +186,18 @@ export interface DisponibilidadeResponseDTO {
   motivoIndisponibilidade?: string | null
 }
 
-export interface RelatorioPresencaItem {
+export interface FuncionarioRankingDTO {
   funcionarioId: number
-  nomeFuncionario: string
-  cargo: string
-  totalTurnos: number
-  totalPresencas: number
-  totalAusencias: number
-  totalAusenciasJustificadas: number
-  totalHorasTrabalhadas: number
+  nome: string
+  quantidade: number
 }
 
 export interface RelatorioPresencaResponseDTO {
-  periodoInicio: string
-  periodoFim: string
-  itens: RelatorioPresencaItem[]
+  totalAlocacoes: number
+  totalPresencas: number
+  totalAusencias: number
+  porcentagemPresenca: number
+  maisPresentes: FuncionarioRankingDTO[]
+  maisAusentes: FuncionarioRankingDTO[]
+  datasMaiorAusencia: Record<string, number>
 }

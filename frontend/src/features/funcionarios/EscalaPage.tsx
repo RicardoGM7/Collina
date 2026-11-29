@@ -26,8 +26,6 @@ import type {
 } from '../../types/funcionario'
 import { HOME_POR_PERFIL } from '../../types/user'
 import {
-  DEMO_FUNCIONARIOS,
-  DEMO_TURNOS,
   ICONE_CORES_INATIVOS,
   formatarDataBr,
   getHojeIso,
@@ -46,6 +44,7 @@ import './EscalaPage.css'
 export function EscalaPage() {
   const { usuario } = useAuth()
   const home = usuario ? HOME_POR_PERFIL[usuario.perfil] : '/admin'
+  const mostrarVoltar = home !== '/escala'
 
   // Estado de data e período da escala
   const [dataSelecionada, setDataSelecionada] = useState<string>(getHojeIso())
@@ -98,23 +97,17 @@ export function EscalaPage() {
           ])
 
         // Turnos
-        if (
-          listaTurnos.status === 'fulfilled' &&
-          listaTurnos.value.length > 0
-        ) {
+        if (listaTurnos.status === 'fulfilled') {
           setTurnos(listaTurnos.value)
         } else {
-          setTurnos(DEMO_TURNOS)
+          setTurnos([])
         }
 
         // Funcionários
-        if (
-          listaFuncionarios.status === 'fulfilled' &&
-          listaFuncionarios.value.length > 0
-        ) {
+        if (listaFuncionarios.status === 'fulfilled') {
           setFuncionarios(listaFuncionarios.value)
         } else {
-          setFuncionarios(DEMO_FUNCIONARIOS)
+          setFuncionarios([])
         }
 
         // Escalas
@@ -155,12 +148,12 @@ export function EscalaPage() {
           toast.error(
             getApiErrorMessage(
               err,
-              'Não foi possível conectar com o servidor. Exibindo dados locais.',
+              'Não foi possível conectar com o servidor.',
             ),
           )
         }
-        setTurnos(DEMO_TURNOS)
-        setFuncionarios(DEMO_FUNCIONARIOS)
+        setTurnos([])
+        setFuncionarios([])
       } finally {
         if (!silencioso) setCarregando(false)
       }
@@ -201,9 +194,11 @@ export function EscalaPage() {
     setDataSelecionada(`${ano}-${mes}-${dia}`)
   }
 
-  // Alocações do dia
+  // Alocações ativas do dia (exclui canceladas/desalocadas)
   const alocacoesDoDia = useMemo(() => {
-    return alocacoes.filter((a) => a.data === dataSelecionada)
+    return alocacoes.filter(
+      (a) => a.data === dataSelecionada && a.status !== 'CANCELADA',
+    )
   }, [alocacoes, dataSelecionada])
 
   // Mapa de alocações por turno para o dia
@@ -238,24 +233,14 @@ export function EscalaPage() {
 
   // 2. Não Alocados (Quadrante Inferior Esquerdo)
   const listaNaoAlocados = useMemo(() => {
-    const disponiveis = funcionarios.filter(
+    return funcionarios.filter(
       (f) => f.status === 'ATIVO' && !idsAlocadosNoDia.has(f.id),
     )
-    if (disponiveis.length > 0) {
-      return disponiveis.slice(0, 6)
-    }
-    return DEMO_FUNCIONARIOS.slice(0, 6)
   }, [funcionarios, idsAlocadosNoDia])
 
   // 3. Inativos / Indisponíveis (Quadrante Inferior Direito)
   const listaInativosEIndisponiveis = useMemo(() => {
-    const filtrados = funcionarios.filter(
-      (f) => f.status === 'INATIVO' || f.id >= 7,
-    )
-    if (filtrados.length > 0) {
-      return filtrados.slice(0, 6)
-    }
-    return DEMO_FUNCIONARIOS.slice(6, 12)
+    return funcionarios.filter((f) => f.status === 'INATIVO')
   }, [funcionarios])
 
   // Abrir modal de alocação rápida para funcionário
@@ -291,20 +276,27 @@ export function EscalaPage() {
 
   return (
     <div className="escala-page">
-      {/* 1. Barra de Navegação Superior e Breadcrumb (estilo do protótipo) */}
+      {/* 1. Barra de Navegação Superior e Breadcrumb (Admin) ou Cabeçalho do Painel (Escala/RH) */}
       <div className="escala-breadcrumb-bar">
-        <div className="escala-breadcrumb-left">
-          <Link to={home} className="escala-btn-back">
-            <ChevronLeft size={14} strokeWidth={2.5} />
-            <span>Voltar ao Início</span>
-          </Link>
+        {mostrarVoltar ? (
+          <div className="escala-breadcrumb-left">
+            <Link to={home} className="escala-btn-back">
+              <ChevronLeft size={14} strokeWidth={2.5} />
+              <span>Voltar ao Início</span>
+            </Link>
 
-          <div className="escala-breadcrumb-trail">
-            <span>Visão geral</span>
-            <ChevronRight size={14} />
-            <span className="escala-breadcrumb-active">Escala</span>
+            <div className="escala-breadcrumb-trail">
+              <span>Visão geral</span>
+              <ChevronRight size={14} />
+              <span className="escala-breadcrumb-active">Escala</span>
+            </div>
           </div>
-        </div>
+        ) : (
+          <header className="escala-panel-header">
+            <h1>Painel de Escala e RH</h1>
+            <p>Gerencie funcionários, turnos, alocações diárias, férias, afastamentos e relatórios.</p>
+          </header>
+        )}
 
         {/* Barra de Ações Rápidas */}
         <div className="escala-actions-bar">
@@ -455,7 +447,12 @@ export function EscalaPage() {
         <div className="escala-column">
           {/* QUADRANTE 1 (Superior Esquerdo): Card com Linhas de Turno */}
           <div className="escala-turnos-card">
-            {turnos.slice(0, 6).map((turno, index) => {
+            {turnos.length === 0 && (
+              <div className="escala-empty-state">
+                <p>Nenhum turno cadastrado. Clique em "Novo Turno" para começar.</p>
+              </div>
+            )}
+            {turnos.map((turno, index) => {
               const alocacao = alocacaoPorTurno.get(turno.id)
 
               return (
@@ -525,6 +522,11 @@ export function EscalaPage() {
             </div>
 
             <div className="escala-cards-list">
+              {listaNaoAlocados.length === 0 && (
+                <div className="escala-empty-state">
+                  <p>Nenhum funcionário disponível sem alocação nesta data.</p>
+                </div>
+              )}
               {listaNaoAlocados.map((func) => (
                 <div key={func.id} className="escala-person-card">
                   <div className="escala-person-left">
@@ -618,6 +620,11 @@ export function EscalaPage() {
                 </span>
               </div>
 
+              {listaInativosEIndisponiveis.length === 0 && (
+                <div className="escala-empty-state">
+                  <p>Nenhum funcionário inativo no momento.</p>
+                </div>
+              )}
               {listaInativosEIndisponiveis.map((func) => {
                 const cores =
                   ICONE_CORES_INATIVOS[func.cargo] || {

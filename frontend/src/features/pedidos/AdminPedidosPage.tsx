@@ -510,12 +510,15 @@ export function AdminPedidosPage() {
 
     setIsSubmitting(true)
     try {
+      // Envia o total exato do pedido exigido pelo backend (RF-F22); o troco é calculado no balcão
       await pedidosService.pagar(
         selectedOrder.id,
-        Number(valorPagoNumero.toFixed(2))
+        Number(selectedOrderTotal.toFixed(2))
       )
       toast.success(
-        `Pagamento do pedido #${selectedOrder.id} confirmado! Estoque atualizado.`
+        trocoCalculado > 0
+          ? `Pagamento do pedido #${selectedOrder.id} confirmado! Troco: ${formatCurrency(trocoCalculado)}.`
+          : `Pagamento do pedido #${selectedOrder.id} confirmado! Estoque atualizado.`
       )
       setActiveModal(null)
       await loadData(false)
