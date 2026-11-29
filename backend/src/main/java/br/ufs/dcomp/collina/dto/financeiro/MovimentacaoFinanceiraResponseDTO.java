@@ -18,7 +18,7 @@ public record MovimentacaoFinanceiraResponseDTO (
             LocalDateTime dataHora,
             SituacaoMovimentacaoEnum situacao,
             Long pagamentoId,
-            Long funcionarioId
+            Long usuarioId
 ) {
     public MovimentacaoFinanceiraResponseDTO(
             MovimentacaoFinanceira movimentacao) {
@@ -32,7 +32,7 @@ public record MovimentacaoFinanceiraResponseDTO (
             movimentacao.getDataHora(),
             movimentacao.getSituacao(),
             movimentacao.getPagamentoId(),
-            movimentacao.getFuncionarioId()
+            movimentacao.getUsuarioId()
         );
     }
 }

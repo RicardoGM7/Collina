@@ -1,6 +1,6 @@
 package br.ufs.dcomp.collina.model.financeiro;
 
-import br.ufs.dcomp.collina.model.funcionarios.Funcionario;
+import br.ufs.dcomp.collina.model.auth.Usuario;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -40,11 +40,11 @@ public class SolicitacaoGasto {
     private LocalDateTime dataSolicitacao;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "funcionario_id", nullable = true)
-    private Funcionario funcionario;
+    @JoinColumn(name = "usuario_id", nullable = false)
+    private Usuario usuario;
 
-    public Long getFuncionarioId() {
-        return funcionario != null && funcionario.getId() != null ? funcionario.getId().longValue() : null;
+    public Long getUsuarioId() {
+        return usuario != null && usuario.getId() != null ? usuario.getId().longValue() : null;
     }
 
     public void efetivar() {

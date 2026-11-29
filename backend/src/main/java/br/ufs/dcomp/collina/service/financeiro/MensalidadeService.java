@@ -15,8 +15,8 @@ import br.ufs.dcomp.collina.exception.ResourceNotFoundException;
 import br.ufs.dcomp.collina.model.associados.Associado;
 import br.ufs.dcomp.collina.model.auth.PerfilUsuarioEnum;
 import br.ufs.dcomp.collina.model.auth.Pessoa;
+import br.ufs.dcomp.collina.model.auth.Usuario;
 import br.ufs.dcomp.collina.model.auth.UsuarioAutenticado;
-import br.ufs.dcomp.collina.model.funcionarios.Funcionario;
 import br.ufs.dcomp.collina.model.associados.SituacaoCadastralEnum;
 import br.ufs.dcomp.collina.model.associados.StatusVinculoEnum;
 import br.ufs.dcomp.collina.model.associados.VinculoDependencia;
@@ -26,7 +26,7 @@ import br.ufs.dcomp.collina.repository.associados.AssociadoRepository;
 import br.ufs.dcomp.collina.repository.auth.PessoaRepository;
 import br.ufs.dcomp.collina.repository.associados.VinculoDependenciaRepository;
 import br.ufs.dcomp.collina.repository.financeiro.MensalidadeRepository;
-import br.ufs.dcomp.collina.service.financeiro.integracao.VerificadorDeFuncionario;
+import br.ufs.dcomp.collina.service.financeiro.integracao.VerificadorDeUsuario;
 
 @Service
 public class MensalidadeService implements AberturaMensalidadePort {
@@ -44,7 +44,7 @@ public class MensalidadeService implements AberturaMensalidadePort {
     private VinculoDependenciaRepository vinculoDependenciaRepository;
 
     @Autowired
-    private VerificadorDeFuncionario verificadorDeFuncionario;
+    private VerificadorDeUsuario verificadorDeUsuario;
 
     @Override
     @Transactional
@@ -124,7 +124,7 @@ public class MensalidadeService implements AberturaMensalidadePort {
         if (dataLancamento == null) {
             throw new IllegalArgumentException("A data de lançamento não pode ser nula.");
         }
-        Funcionario funcionario = verificadorDeFuncionario.resolverEExigirHabilitado(
+        Usuario usuario = verificadorDeUsuario.resolverEExigirHabilitado(
                 usuarioLogado,
                 PerfilUsuarioEnum.ADMIN, PerfilUsuarioEnum.FINANCEIRO, PerfilUsuarioEnum.RECEPCAO);
 
@@ -164,7 +164,7 @@ public class MensalidadeService implements AberturaMensalidadePort {
                 dto.valor(),
                 dto.descricao(),
                 dataLancamento,
-                funcionario,
+                usuario,
                 vinculoDependencia
         );
 

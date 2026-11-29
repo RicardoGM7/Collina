@@ -9,11 +9,11 @@ import br.ufs.dcomp.collina.dto.financeiro.SolicitacaoGastoRequestDTO;
 import br.ufs.dcomp.collina.dto.financeiro.SolicitacaoGastoResponseDTO;
 import br.ufs.dcomp.collina.exception.ResourceNotFoundException;
 import br.ufs.dcomp.collina.model.auth.PerfilUsuarioEnum;
+import br.ufs.dcomp.collina.model.auth.Usuario;
 import br.ufs.dcomp.collina.model.auth.UsuarioAutenticado;
 import br.ufs.dcomp.collina.model.financeiro.SolicitacaoGasto;
 import br.ufs.dcomp.collina.model.financeiro.StatusSolicitacaoGastoEnum;
-import br.ufs.dcomp.collina.model.funcionarios.Funcionario;
-import br.ufs.dcomp.collina.service.financeiro.integracao.VerificadorDeFuncionario;
+import br.ufs.dcomp.collina.service.financeiro.integracao.VerificadorDeUsuario;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -26,7 +26,7 @@ public class SolicitacaoGastoService {
     private SolicitacaoGastoRepository solicitacaoRepository;
 
     @Autowired
-    private VerificadorDeFuncionario verificadorDeFuncionario;
+    private VerificadorDeUsuario verificadorDeUsuario;
 
     // RF-F02/RF-F19 - Cadastrar a Operação de Custo com sua Prioridade
     @Transactional
@@ -35,7 +35,7 @@ public class SolicitacaoGastoService {
 
         // Verificação dos dados
         validarDados(dados);
-        Funcionario funcionario = verificadorDeFuncionario.resolverEExigirHabilitado(
+        Usuario usuario = verificadorDeUsuario.resolverEExigirHabilitado(
                 usuarioLogado,
                 PerfilUsuarioEnum.ADMIN, PerfilUsuarioEnum.FINANCEIRO);
 
@@ -46,7 +46,7 @@ public class SolicitacaoGastoService {
         solicitacao.setPrioridade(dados.prioridade());
         solicitacao.setStatus(StatusSolicitacaoGastoEnum.PENDENTE);
         solicitacao.setDataSolicitacao(dados.dataSolicitacao());
-        solicitacao.setFuncionario(funcionario);
+        solicitacao.setUsuario(usuario);
         
         return new SolicitacaoGastoResponseDTO(solicitacaoRepository.save(solicitacao));
     }

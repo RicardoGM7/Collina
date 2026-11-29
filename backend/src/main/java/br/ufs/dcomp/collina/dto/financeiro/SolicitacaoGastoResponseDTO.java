@@ -14,7 +14,7 @@ public record SolicitacaoGastoResponseDTO (
         PrioridadeGastoEnum prioridade,
         StatusSolicitacaoGastoEnum status,
         LocalDateTime dataSolicitacao,
-        Long funcionarioId
+        Long usuarioId
 ) {
         public SolicitacaoGastoResponseDTO (
                         SolicitacaoGasto solicitacao) {
@@ -25,7 +25,7 @@ public record SolicitacaoGastoResponseDTO (
                         solicitacao.getPrioridade(),
                         solicitacao.getStatus(),
                         solicitacao.getDataSolicitacao(),
-                        solicitacao.getFuncionarioId()
+                        solicitacao.getUsuarioId()
                 );
         }
 }

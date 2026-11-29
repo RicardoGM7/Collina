@@ -10,6 +10,7 @@ import br.ufs.dcomp.collina.dto.financeiro.MovimentacaoFinanceiraRequestDTO;
 import br.ufs.dcomp.collina.dto.financeiro.MovimentacaoFinanceiraResponseDTO;
 import br.ufs.dcomp.collina.dto.financeiro.SaldoClubeResponseDTO;
 import br.ufs.dcomp.collina.model.auth.PerfilUsuarioEnum;
+import br.ufs.dcomp.collina.model.auth.Usuario;
 import br.ufs.dcomp.collina.model.auth.UsuarioAutenticado;
 import br.ufs.dcomp.collina.model.financeiro.MovimentacaoFinanceira;
 import br.ufs.dcomp.collina.model.financeiro.OrigemMovimentacaoEnum;
@@ -17,10 +18,9 @@ import br.ufs.dcomp.collina.model.financeiro.Pagamento;
 import br.ufs.dcomp.collina.model.financeiro.SaldoClube;
 import br.ufs.dcomp.collina.model.financeiro.SituacaoMovimentacaoEnum;
 import br.ufs.dcomp.collina.model.financeiro.TipoMovimentacaoEnum;
-import br.ufs.dcomp.collina.model.funcionarios.Funcionario;
 import br.ufs.dcomp.collina.repository.financeiro.MovimentacaoFinanceiraRepository;
 import br.ufs.dcomp.collina.repository.financeiro.SaldoClubeRepository;
-import br.ufs.dcomp.collina.service.financeiro.integracao.VerificadorDeFuncionario;
+import br.ufs.dcomp.collina.service.financeiro.integracao.VerificadorDeUsuario;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -40,7 +40,7 @@ public class MovimentacaoFinanceiraService {
     private SolicitacaoGastoService solicitacaoService;
 
     @Autowired
-    private VerificadorDeFuncionario verificadorDeFuncionario;
+    private VerificadorDeUsuario verificadorDeUsuario;
 
     private static final LocalDateTime DATA_MINIMA = LocalDateTime.of(1900, 1, 1, 0, 0);
     private static final LocalDateTime DATA_MAXIMA = LocalDateTime.of(9999, 12, 31, 0, 0);
@@ -52,7 +52,7 @@ public class MovimentacaoFinanceiraService {
 
         // Verificação dos dados
         validarDados(dados);
-        Funcionario funcionario = verificadorDeFuncionario.resolverEExigirHabilitado(
+        Usuario usuario = verificadorDeUsuario.resolverEExigirHabilitado(
                 usuarioLogado,
                 PerfilUsuarioEnum.ADMIN, PerfilUsuarioEnum.FINANCEIRO);
         if (dados.origem() == OrigemMovimentacaoEnum.PAGAMENTO) {
@@ -84,7 +84,7 @@ public class MovimentacaoFinanceiraService {
         aplicarVariacao(saldo, variacao);
 
         MovimentacaoFinanceira mov = criarMovimentacao(dados);
-        mov.setFuncionario(funcionario);
+        mov.setUsuario(usuario);
 
         return new MovimentacaoFinanceiraResponseDTO(movimentacaoRepository.save(mov));
     }
@@ -164,7 +164,7 @@ public class MovimentacaoFinanceiraService {
         if (id == null) {
             throw new IllegalArgumentException("O id da movimentação é obrigatório.");
         }
-        Funcionario funcionario = verificadorDeFuncionario.resolverEExigirHabilitado(
+        Usuario usuario = verificadorDeUsuario.resolverEExigirHabilitado(
                 usuarioLogado,
                 PerfilUsuarioEnum.ADMIN, PerfilUsuarioEnum.FINANCEIRO);
 
@@ -195,7 +195,7 @@ public class MovimentacaoFinanceiraService {
         }
 
         mov.atualizar(dados.descricao(), dados.valor().setScale(2, RoundingMode.UNNECESSARY));
-        mov.setFuncionario(funcionario);
+        mov.setUsuario(usuario);
 
         return new MovimentacaoFinanceiraResponseDTO(movimentacaoRepository.save(mov));
     }
@@ -211,7 +211,7 @@ public class MovimentacaoFinanceiraService {
         if (motivo == null || motivo.isBlank()) {
             throw new IllegalArgumentException("O motivo do cancelamento é obrigatório.");
         }
-        Funcionario funcionario = verificadorDeFuncionario.resolverEExigirHabilitado(
+        Usuario usuario = verificadorDeUsuario.resolverEExigirHabilitado(
                 usuarioLogado,
                 PerfilUsuarioEnum.ADMIN, PerfilUsuarioEnum.FINANCEIRO);
 
@@ -229,7 +229,7 @@ public class MovimentacaoFinanceiraService {
         BigDecimal estorno = efeito(mov.getTipo(), mov.getValor()).negate();
         aplicarVariacao(obterSaldoParaAtualizar(), estorno);
 
-        mov.setFuncionario(funcionario);
+        mov.setUsuario(usuario);
         mov.cancelar(motivo);
 
         return new MovimentacaoFinanceiraResponseDTO(movimentacaoRepository.save(mov));

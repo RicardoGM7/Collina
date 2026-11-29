@@ -1,6 +1,6 @@
 package br.ufs.dcomp.collina.model.financeiro;
 
-import br.ufs.dcomp.collina.model.funcionarios.Funcionario;
+import br.ufs.dcomp.collina.model.auth.Usuario;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -50,8 +50,8 @@ public class MovimentacaoFinanceira {
     private Pagamento pagamento;
     
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "funcionario_id", nullable = true)
-    private Funcionario funcionario;
+    @JoinColumn(name = "usuario_id", nullable = true)
+    private Usuario usuario;
 
     public void atualizar(String descricao, BigDecimal valor) {
         this.descricao = descricao;
@@ -67,8 +67,8 @@ public class MovimentacaoFinanceira {
         return pagamento != null ? pagamento.getId() : null;
     }
 
-    public Long getFuncionarioId() {
-        return funcionario != null && funcionario.getId() != null ? funcionario.getId().longValue() : null;
+    public Long getUsuarioId() {
+        return usuario != null && usuario.getId() != null ? usuario.getId().longValue() : null;
     }
 
     public boolean ehEntrada() { return tipo == TipoMovimentacaoEnum.ENTRADA; }

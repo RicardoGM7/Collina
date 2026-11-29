@@ -19,7 +19,7 @@ import br.ufs.dcomp.collina.model.financeiro.Mensalidade;
 import br.ufs.dcomp.collina.model.financeiro.Pagamento;
 import br.ufs.dcomp.collina.repository.financeiro.MensalidadeRepository;
 import br.ufs.dcomp.collina.repository.financeiro.PagamentoRepository;
-import br.ufs.dcomp.collina.service.financeiro.integracao.VerificadorDeFuncionario;
+import br.ufs.dcomp.collina.service.financeiro.integracao.VerificadorDeUsuario;
 
 @Service
 public class PagamentoService {
@@ -34,7 +34,7 @@ public class PagamentoService {
     private MovimentacaoFinanceiraService movimentacaoFinanceiraService;
 
     @Autowired
-    private VerificadorDeFuncionario verificadorDeFuncionario;
+    private VerificadorDeUsuario verificadorDeUsuario;
 
     // RF-F18 / RF-F22: confirmação manual + validação do valor + entrada automática,
     // tudo numa única transação (se a entrada falhar, o pagamento e o status voltam).
@@ -45,7 +45,7 @@ public class PagamentoService {
         if (dados.valor() == null) { throw new IllegalArgumentException("Valor não informado"); }
         if (dados.formaPagamento() == null) { throw new IllegalArgumentException("Forma de pagamento não informada"); }
 
-        verificadorDeFuncionario.resolverEExigirHabilitado(
+        verificadorDeUsuario.resolverEExigirHabilitado(
                 usuarioLogado,
                 PerfilUsuarioEnum.ADMIN, PerfilUsuarioEnum.RECEPCAO);
 

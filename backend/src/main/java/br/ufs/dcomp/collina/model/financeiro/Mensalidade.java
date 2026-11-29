@@ -121,7 +121,7 @@ public class Mensalidade {
                 originalGasto.getValor(),
                 originalGasto.getDescricao(),
                 originalGasto.getDataLancamento(),
-                originalGasto.getFuncionario(),
+                originalGasto.getUsuario(),
                 originalGasto.getVinculoDependencia()
             );
             copia.setMensalidade(substituta);
