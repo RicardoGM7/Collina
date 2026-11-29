@@ -63,7 +63,7 @@ public class Pagamento {
 
     //FK - Mensalidade
     @ManyToOne
-    @JoinColumn(name = "mensalidade_id", nullable = true)
+    @JoinColumn(name = "mensalidade_id", nullable = false)
     private Mensalidade mensalidade;
 
     public Pagamento(BigDecimal valor, FormaPagamentoEnum formaPagamento, Mensalidade mensalidade) {
