@@ -137,7 +137,7 @@ export function AdminHomePage() {
       path: '/escala',
       title: 'Escala de Hoje',
       subtitle: 'Turnos da equipe',
-      badgeText: 'Em breve',
+      badgeText: 'Disponível',
       badgeClass: 'badge-dark-green',
       cardThemeClass: 'card-theme-dark',
       arrowClass: 'arrow-green',

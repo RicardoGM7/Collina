@@ -1,0 +1,745 @@
+/* ========================================================
+   ESTILOS DO MÓDULO DE ESCALA E FUNCIONÁRIOS (COLLINA)
+   Replicação fiel do protótipo
+   ======================================================== */
+
+.escala-page {
+  width: 100%;
+  max-width: 1380px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  color: #0B1F33;
+}
+
+/* 1. Barra de Navegação Superior e Breadcrumb */
+.escala-breadcrumb-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.escala-breadcrumb-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.escala-btn-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  background-color: #0B1724;
+  color: #FFFFFF;
+  border: none;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 150ms ease, transform 120ms ease;
+}
+
+.escala-btn-back:hover {
+  background-color: #16324F;
+}
+
+.escala-btn-back:active {
+  transform: scale(0.98);
+}
+
+.escala-breadcrumb-trail {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #64748B;
+  font-weight: 500;
+}
+
+.escala-breadcrumb-active {
+  color: #0B1F33;
+  font-weight: 700;
+}
+
+.escala-actions-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* 2. Cabeçalho de Data */
+.escala-date-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.escala-date-title-group {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.escala-date-title {
+  font-size: 24px;
+  font-weight: 800;
+  color: #0B1F33;
+  letter-spacing: -0.02em;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.escala-date-picker-wrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.escala-date-hidden-input {
+  position: absolute;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.escala-date-nav-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid #CBD5E1;
+  background-color: #FFFFFF;
+  color: #0B1F33;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 120ms ease;
+}
+
+.escala-date-nav-btn:hover {
+  background-color: #F1F5F9;
+  border-color: #94A3B8;
+}
+
+.escala-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.escala-status-badge.publicada {
+  background-color: #DCFCE7;
+  color: #15803D;
+  border: 1px solid #BBF7D0;
+}
+
+.escala-status-badge.pendente {
+  background-color: #FEF3C7;
+  color: #B45309;
+  border: 1px solid #FDE68A;
+}
+
+/* 3. Grid Principal em 2 Colunas (Quadrantes) */
+.escala-main-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+  align-items: start;
+}
+
+@media (max-width: 1024px) {
+  .escala-main-grid {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+}
+
+.escala-column {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.escala-section-header {
+  margin-bottom: 12px;
+}
+
+.escala-section-title {
+  font-size: 20px;
+  font-weight: 800;
+  color: #0B1F33;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
+.escala-section-subtitle {
+  font-size: 13px;
+  color: #64748B;
+  margin: 4px 0 0 0;
+}
+
+/* 4. Card de Turnos (Quadrante Superior Esquerdo) */
+.escala-turnos-card {
+  background-color: #FFFFFF;
+  border-radius: 28px;
+  padding: 24px;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow: 0 4px 20px rgba(11, 23, 36, 0.03);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.escala-turno-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.escala-time-pill {
+  width: 90px;
+  height: 48px;
+  background-color: #112840;
+  color: #FFFFFF;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(17, 40, 64, 0.2);
+}
+
+.escala-slot-box {
+  flex: 1;
+  height: 48px;
+  background-color: #FFFFFF;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+  cursor: pointer;
+  transition: all 140ms ease;
+  position: relative;
+}
+
+.escala-slot-box:hover {
+  border-color: #94A3B8;
+  background-color: #F8FAFC;
+}
+
+.escala-slot-line {
+  width: 60%;
+  height: 1.5px;
+  background-color: #CBD5E1;
+  border-radius: 9999px;
+  transition: all 140ms ease;
+}
+
+.escala-slot-box:hover .escala-slot-line {
+  background-color: #94A3B8;
+}
+
+.escala-slot-hint {
+  display: none;
+  font-size: 11px;
+  font-weight: 600;
+  color: #0284C7;
+}
+
+.escala-slot-box:hover .escala-slot-line {
+  display: none;
+}
+
+.escala-slot-box:hover .escala-slot-hint {
+  display: inline-block;
+}
+
+.escala-slot-filled {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.escala-slot-filled-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.escala-slot-avatar-mini {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background-color: #0B1F33;
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.escala-slot-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.escala-slot-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0B1F33;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.escala-slot-cargo {
+  font-size: 11px;
+  color: #64748B;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 5. Lista de Colaboradores (Cards Alocados e Não Alocados) */
+.escala-cards-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.escala-person-card {
+  background-color: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+  transition: all 120ms ease;
+}
+
+.escala-person-card:hover {
+  border-color: #CBD5E1;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.escala-person-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.escala-person-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background-color: #112840;
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.escala-person-details {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.escala-person-name {
+  font-size: 14px;
+  font-weight: 800;
+  color: #0B1F33;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.escala-person-sub {
+  font-size: 12px;
+  color: #64748B;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.escala-pill-badge {
+  border: 1px solid #CBD5E1;
+  background-color: #FFFFFF;
+  color: #1E293B;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 14px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 120ms ease;
+}
+
+.escala-pill-badge:hover {
+  background-color: #F1F5F9;
+  border-color: #94A3B8;
+}
+
+.escala-pill-badge.alocado {
+  background-color: #F0FDF4;
+  border-color: #BBF7D0;
+  color: #166534;
+}
+
+/* 6. Card de Inativos / Indisponíveis (Quadrante Inferior Direito) */
+.escala-inativos-card {
+  background-color: #FFFFFF;
+  border-radius: 24px;
+  border: 1px solid #E2E8F0;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.02);
+}
+
+.escala-inativos-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 6px;
+}
+
+.escala-inativos-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #475569;
+}
+
+.escala-inativos-count-pill {
+  border: 1px solid #E2E8F0;
+  background-color: #F8FAFC;
+  color: #64748B;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 9999px;
+  padding: 3px 10px;
+}
+
+.escala-inativo-item {
+  background-color: #FFFFFF;
+  border: 1px solid #F1F5F9;
+  border-radius: 14px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  transition: all 120ms ease;
+}
+
+.escala-inativo-item:hover {
+  border-color: #E2E8F0;
+  background-color: #FAFAFA;
+}
+
+.escala-inativo-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.escala-inativo-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  flex-shrink: 0;
+}
+
+.escala-inativo-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: #0B1F33;
+}
+
+.escala-inativo-cargo {
+  font-size: 11px;
+  color: #94A3B8;
+}
+
+.escala-status-bullet-badge {
+  border: 1px solid #CBD5E1;
+  background-color: #F8FAFC;
+  color: #64748B;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 9999px;
+  padding: 3px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.escala-status-bullet-badge.indisponivel {
+  border-color: #FECACA;
+  background-color: #FEF2F2;
+  color: #DC2626;
+}
+
+.escala-bullet-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: currentColor;
+}
+
+/* 7. Botões e Controles Gerais */
+.escala-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 16px;
+  background-color: #0B1F33;
+  color: #FFFFFF;
+  border: none;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 120ms ease;
+}
+
+.escala-btn-primary:hover:not(:disabled) {
+  background-color: #16324F;
+}
+
+.escala-btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.escala-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  background-color: #F1F5F9;
+  color: #334155;
+  border: 1px solid #CBD5E1;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 120ms ease;
+}
+
+.escala-btn-secondary:hover:not(:disabled) {
+  background-color: #E2E8F0;
+}
+
+.escala-btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background-color: #FFFFFF;
+  color: #0B1F33;
+  border: 1px solid #CBD5E1;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 120ms ease;
+}
+
+.escala-btn-outline:hover:not(:disabled) {
+  background-color: #F8FAFC;
+  border-color: #94A3B8;
+}
+
+.escala-btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background-color: #FEF2F2;
+  color: #DC2626;
+  border: 1px solid #FECACA;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 120ms ease;
+}
+
+.escala-btn-danger:hover:not(:disabled) {
+  background-color: #FEE2E2;
+}
+
+/* 8. Formulários e Modais */
+.escala-form-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+  margin-bottom: 6px;
+}
+
+.escala-form-input,
+.escala-form-select,
+.escala-form-textarea {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid #CBD5E1;
+  border-radius: 10px;
+  font-size: 13px;
+  color: #0B1F33;
+  background-color: #FFFFFF;
+  outline: none;
+  transition: border-color 120ms ease;
+}
+
+.escala-form-input:focus,
+.escala-form-select:focus,
+.escala-form-textarea:focus {
+  border-color: #0B1F33;
+}
+
+.escala-modal-tabs {
+  display: flex;
+  gap: 6px;
+  background-color: #F1F5F9;
+  padding: 4px;
+  border-radius: 12px;
+  margin-bottom: 8px;
+}
+
+.escala-modal-tab-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #64748B;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 120ms ease;
+}
+
+.escala-modal-tab-btn.active {
+  background-color: #FFFFFF;
+  color: #0B1F33;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.escala-info-card {
+  background-color: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.escala-info-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.escala-info-label {
+  color: #64748B;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.escala-info-value {
+  font-weight: 700;
+  color: #0B1F33;
+}
+
+.escala-badge-pill {
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.escala-badge-success {
+  background-color: #DCFCE7;
+  color: #15803D;
+}
+
+.escala-badge-warning {
+  background-color: #FEF3C7;
+  color: #B45309;
+}
+
+.escala-badge-danger {
+  background-color: #FEE2E2;
+  color: #DC2626;
+}
+
+/* Spinner */
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
