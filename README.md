@@ -1,122 +1,264 @@
-# ⚽ Collina — Sistema de Gestão de Clube Poliesportivo
+# Collina — Sistema de Gestão de Clube Poliesportivo
 
-Aplicação web integrada para automação e gestão dos fluxos operacionais, financeiros, administrativos, de associados, reservas de espaços e escalas de um clube poliesportivo.
+Aplicação web integrada para gestão operacional, administrativa, financeira, de associados, reservas de espaços, estoque/pedidos, escalas/RH e atendimento assistido por inteligência artificial de um clube poliesportivo.
 
-> **Projeto Acadêmico**  
-> Universidade Federal de Sergipe (UFS) — Departamento de Computação (DCOMP)  
-> **Arquitetura:** Monólito Modular em Camadas (Spring Boot + React + PostgreSQL)
-
----
-
-## 🛠️ Tecnologias Utilizadas
-
-* **Back-end:** Java 21, Spring Boot, Spring Data JPA, Spring Security, Hibernate DDL (Auto-update), Lombok.
-* **Front-end:** React 18, TypeScript, Vite, React Router DOM, Axios, Lucide React.
-* **Banco de Dados:** PostgreSQL 16+.
-* **Autenticação:** Firebase Auth (Identity Provider) integrado ao Spring Security.
+> **Projeto Acadêmico — Engenharia de Software**  
+> **Instituição:** Universidade Federal de Sergipe (UFS) — Departamento de Computação (DCOMP)  
+> **Arquitetura:** Monólito Modular em Camadas (Spring Boot 4 + React 18 + PostgreSQL 16)  
+> **Aplicação em produção:** https://collina-web.onrender.com
 
 ---
 
-## 🏛️ Arquitetura do Back-end (Como usar as pastas)
+## Sumário
 
-O fluxo de dados da nossa API segue uma divisão clara de responsabilidades:
-
-$$\text{Requisição HTTP (Front-end)} \longrightarrow \text{Controller} \longrightarrow \text{Service} \longrightarrow \text{Repository} \longrightarrow \text{PostgreSQL (Model)}$$
-
-Todas as classes do back-end devem ser criadas dentro de `backend/src/main/java/br/ufs/dcomp/collina/` nas seguintes camadas, organizadas internamente por módulos (`auth`, `associados`, `estoque`, `financeiro`, `funcionarios`, `espacos`):
-
-* 📁 **`controller/`** ➔ **Porta de entrada da API:** Recebe as requisições HTTP do front-end (`@GetMapping`, `@PostMapping`, etc.), faz validações básicas de parâmetros e chama a Service correspondente.  
-  *⚠️ Não coloque regras de negócio ou cálculos aqui!*
-* 📁 **`service/`** ➔ **Cérebro da aplicação:** Onde ficam todas as regras de negócio e validações lógicas (`@Service`).  
-  *Exemplo:* Verificar se o associado está inadimplente antes de confirmar uma reserva; calcular o total de uma mensalidade.
-* 📁 **`repository/`** ➔ **Comunicação com o Banco:** Interfaces do Spring Data JPA (`JpaRepository`). Onde ficam as operações de persistência e consultas (`findById`, `save`, queries personalizadas).
-* 📁 **`model/`** ➔ **Tabelas do Banco:** Nossas entidades JPA (`@Entity`). Representam as tabelas físicas do PostgreSQL (ex: `Associado.java`, `Espaco.java`, `Mensalidade.java`).
-* 📁 **`dto/`** ➔ **Dados de Entrada e Saída:** Classes simples (Records ou classes comuns) que definem o que o front-end pode enviar (Request) e o que a API devolve (Response). Evita expor diretamente a entidade do banco na API.
-* 📁 **`exception/`** ➔ **Tratamento Global de Erros:** Onde criamos exceções personalizadas e o `@RestControllerAdvice` para capturar falhas e devolver mensagens amigáveis em JSON ao front-end (ex: erro 400 ou 404 estruturado).
-* 📁 **`config/`** ➔ **Configurações Gerais:** Onde configuramos os Beans do sistema, filtros do Spring Security, integração com o Firebase e permissões de CORS para o front-end.
+- [Módulos e Funcionalidades](#módulos-e-funcionalidades)
+- [Perfis de Acesso (RBAC)](#perfis-de-acesso-rbac)
+- [Tecnologias Utilizadas](#tecnologias-utilizadas)
+- [Arquitetura e Estrutura do Projeto](#arquitetura-e-estrutura-do-projeto)
+- [Autenticação e Variáveis de Ambiente](#autenticação-e-variáveis-de-ambiente)
+- [Como Executar Localmente](#como-executar-localmente)
+- [Testes Automatizados](#testes-automatizados)
+- [Deploy](#deploy)
+- [Documentação e Coleções HTTP](#documentação-e-coleções-http)
+- [Equipe](#equipe)
 
 ---
 
-## 💻 Arquitetura do Front-end (Como usar as pastas)
+## Módulos e Funcionalidades
 
-O front-end utiliza uma **Arquitetura Modular baseada em Features (Domínios)**. Isso permite que os 7 integrantes desenvolvam telas e componentes simultaneamente sem causar conflitos de código no Git.
+### 1. Autenticação e Gestão de Usuários (`auth`)
+- Autenticação via **Firebase Auth** (JWT Bearer Token) validada a cada requisição pelo `FirebaseAuthenticationFilter`.
+- Tabela `tb_usuario` no PostgreSQL como fonte única de verdade para perfil (RBAC) e status (`ATIVO`/`INATIVO`), com sincronização automática de contas e bloqueio imediato de usuários inativos.
+- Painel administrativo para criação de contas, alteração de perfil e ativação/desativação de acesso.
 
-Tudo fica dentro de `frontend/src/`:
+### 2. Associados, Dependentes e Planos (`associados`)
+- Cadastro e consulta de associados titulares (categorias `CONTRIBUINTE` e `PROPRIETARIO`), busca por ID/CPF/situação, autocadastro (`/associados/me`) e controle de situação cadastral (`ATIVO`, `SUSPENSO`, `INATIVO`) com efeito em cascata nos vínculos e na conta de acesso.
+- Gestão de dependentes respeitando cota do plano e elegibilidade etária (**limite de 21 anos**, com rotina agendada em `InativacaoDependenteAgendador`).
+- Configuração de planos (`BASICO`, `PLUS`, `PREMIUM`, `PROPRIETARIO`) com mensalidade, limite mensal de reservas e máximo de dependentes ativos.
 
-* 📁 **`features/`** ➔ **🚀 O coração do projeto (Módulos do Clube):**  
-  Cada módulo do sistema tem sua própria pasta isolada:
-  * 📂 `auth/`: Telas e formulários de login e recuperação de senha.
-  * 📂 `associados/`: Gestão de associados titulares, dependentes e planos.
-  * 📂 `financeiro/`: Mensalidades, fluxo de caixa e relatórios.
-  * 📂 `espacos/`: Gestão de espaços físicos, quadras, grade de horários e agendamento de reservas.
-  * 📂 `estoque/`: Produtos, pedidos e movimentação de inventário.
-  * 📂 `funcionarios/`: Gestão de colaboradores, escalas e turnos.  
-  *(Dentro da pasta da sua feature, você pode criar suas próprias telas e componentes específicos sem mexer na pasta do colega!)*
+### 3. Espaços Físicos e Reservas (`espacos`)
+- Cadastro de espaços físicos (públicos ou controlados por capacidade/AVCB, limite de convidados e uso exclusivo para treino) e alteração de estado operacional (`ATIVO`, `EM_MANUTENCAO`, `INATIVO`).
+- Grade indivisível de **blocos de 2 horas** (`LIVRE`, `TREINO`, `MANUTENCAO`) com validação de sobreposição.
+- Solicitação de reservas pelo titular com checagem de antecedência máxima, adimplência financeira, cota mensal do plano, capacidade máxima, trava pessimista e índice único no banco contra conflitos simultâneos.
+- Cancelamento de reservas (até o dia anterior à data agendada) e consulta de disponibilidade/agenda.
 
-* 📁 **`components/`** ➔ **Componentes Visuais Globais (Reutilizáveis):**  
-  Elementos de interface padrão que são usados em vários lugares do sistema para manter o visual uniforme (ex: `Button/`, `Input/`, `Modal/`, `Table/`, `Navbar/`, `Sidebar/`).
+### 4. Financeiro e Mensalidades (`financeiro`)
+- Controle de saldo do clube, fluxo de caixa (entradas, saídas, cancelamentos com motivo) e relatório de fechamento mensal por competência (`YYYY-MM`).
+- Gestão de mensalidades (abertura, fechamento mensal, cancelamento e reemissão), lançamento de gastos avulsos, relatório de inadimplentes e fila de solicitações de gasto por prioridade.
+- Pagamentos manuais e fluxo de cobrança via gateway/webhook (com simulador stub configurável para testes).
+- Integração com o módulo de Pedidos para registro financeiro automático de vendas confirmadas.
 
-* 📁 **`routes/`** ➔ **Navegação e Proteção por Perfil (RBAC):**  
-  * `index.tsx`: Onde declaramos todas as rotas da aplicação via `react-router-dom`.
-  * `ProtectedRoute.tsx`: Componente que verifica o perfil do usuário logado (ex: `ADMIN`, `FINANCEIRO`, `ASSOCIADO`) e impede que uma pessoa acesse telas que não são do seu perfil.
+### 5. Estoque, Cardápio e Pedidos (`estoque`)
+- Gestão de produtos, categorias (com cores personalizadas), saldos, alertas de estoque baixo e cálculo de valor total em inventário.
+- Movimentações manuais (`COMPRA_FORNECEDOR`, `USO_INTERNO`, `PERDA_DANO`) e baixas automáticas por `VENDA`, registrando o **usuário responsável** em cada movimentação para auditoria.
+- Fluxo completo de pedidos (balcão e portal do associado): criação vinculada ao usuário, edição de itens, validação de saldo, confirmação de pagamento com baixa atômica no estoque, entrega e cancelamento.
 
-* 📁 **`services/`** ➔ **Comunicação com o Back-end:**  
-  * `api.ts`: Instância do Axios que aponta para `http://localhost:8080` e possui um interceptor para anexar automaticamente o token do Firebase em cada requisição.
+### 6. Funcionários, Contratos, Escalas e RH (`funcionarios`)
+- API REST completa e testada no back-end para cadastro de funcionários, gestão de relações contratuais e rescisões, turnos, escalas, validação e controle de alocações, registro de presenças/ausências, férias, afastamentos e relatórios/ranking de presença.
 
-* 📁 **`config/`** ➔ **Configurações Externas:**  
-  * `firebase.ts`: Inicialização das credenciais do Firebase Auth.
-
-* 📁 **`context/`** ➔ **Estado Global:**  
-  * `AuthContext.tsx`: Mantém na memória quem é o usuário logado, seu token e seu perfil para que qualquer tela possa consultar.
-
-* 📁 **`types/`** ➔ **Tipagens Globais TypeScript:**  
-  Definições de interfaces e tipos comuns (ex: tipos de usuário e enum de perfis).
-
----
-
-## ⚙️ Pré-requisitos para Rodar o Projeto
-
-Antes de executar, certifique-se de ter instalado em sua máquina:
-1. **Java JDK 21**
-2. **Node.js 20+** e **npm**
-3. **PostgreSQL 16+**
-
-### 🗄️ Configuração do Banco de Dados Local
-Para garantir que o código funcione em todas as máquinas sem alterar arquivos de configuração, usem as seguintes credenciais locais no PostgreSQL:
-
-* **Porta:** `5432`
-* **Nome do Banco:** `collina_db` *(crie essa base no pgAdmin antes da primeira execução)*
-* **Usuário:** `postgres`
-* **Senha:** `postgres`
-
-> As tabelas são criadas e atualizadas automaticamente pelo **Hibernate / Spring Data JPA** (`ddl-auto=update`) a partir das classes anotadas com `@Entity`.
+### 7. Carollina AI — Assistente Inteligente (`chat`)
+- Assistente integrada via **Spring AI 2.0.2 + Google Gemini (`gemini-flash-lite-latest`)** com **streaming em tempo real (SSE)** no painel lateral.
+- **Execução autônoma de ferramentas (`@Tool`)** cobrindo Estoque/Cardápio/Pedidos, Financeiro, Espaços/Reservas e Cadastros.
+- **Human-in-the-Loop obrigatório:** nenhuma ferramenta grava no banco diretamente — toda escrita gera um **card de confirmação interativo** no front-end (com proteção contra clique duplo, expiração de 10 minutos e atualização automática da tela aberta após confirmar).
+- **Segurança por design:** módulos **Financeiro** e **Cadastros** são estritamente **somente leitura** na IA; roteamento determinístico por módulo reduz latência e tokens; locks por conversa evitam condições de corrida na `ChatMemory`.
 
 ---
 
-## 🚀 Como Executar
+## Perfis de Acesso (RBAC)
 
-### 1. Back-end (Spring Boot)
-Entre na pasta `backend`:
+| Perfil (`tb_usuario`) | Role Spring Security | Módulos Web | Acesso à Carollina AI |
+| :--- | :--- | :--- | :--- |
+| **Administrador** | `ROLE_ADMIN` | Todos os módulos e gestão de usuários | Completo (Cadastros, Espaços/Reservas, Financeiro, Estoque/Pedidos) |
+| **Recepção** | `ROLE_RECEPCAO` | Cadastros, Mensalidades (atendimento), Espaços e Reservas | Cadastros *(leitura)* e Espaços/Reservas *(blocos e contas de usuário restritos a ADMIN)* |
+| **Financeiro** | `ROLE_FINANCEIRO` | Financeiro, Inadimplentes, Processamento e Mensalidades | Financeiro *(somente leitura)* |
+| **Estoque** | `ROLE_ESTOQUE` | Estoque e Pedidos | Estoque, Cardápio e Pedidos *(com confirmação em card)* |
+| **Escala / RH** | `ROLE_ESCALA_RH` | Escalas, Turnos, Funcionários e RH | Sem acesso |
+| **Associado** | `ROLE_ASSOCIADO` | Portal do Associado (dados, mensalidades, reservas, pedidos) | Sem acesso |
 
-*execute a classe `CollinaApiApplication.java` diretamente pelo Play da sua IDE.*  
-A API estará rodando em: `http://localhost:8080`.
+---
 
-### 2. Front-end (React + Vite)
-Entre na pasta `frontend`:
+## Tecnologias Utilizadas
+
+- **Back-end:** Java 21, Spring Boot `4.1.1`, Spring Data JPA (Hibernate), Spring Security, Bean Validation, Spring AI `2.0.2` (Google GenAI), Firebase Admin SDK `9.7.0`, Lombok, Maven Wrapper.
+- **Front-end:** React `18.3`, TypeScript `5.6`, Vite `5.4`, React Router DOM `6`, Axios, Firebase Web SDK `10`, Lucide React, React Hot Toast.
+- **Banco de Dados:** PostgreSQL `16+`.
+- **Infraestrutura / Deploy:** Docker (build multi-stage em JRE 21 Alpine), Render (`render.yaml`) e suporte SPA para Vercel (`frontend/vercel.json`).
+
+---
+
+## Arquitetura e Estrutura do Projeto
+
+O back-end adota uma arquitetura de **Monólito Modular em Camadas** e o front-end segue uma **Arquitetura Modular baseada em Features (Domínios)**:
+
+```mermaid
+flowchart LR
+    UI["Front-end (React + Vite)"] -->|JWT Firebase| SEC["Spring Security + FirebaseFilter"]
+    SEC --> CTRL["Controllers REST / SSE"]
+    CTRL --> SRV["Services (Regras de Negócio)"]
+    CTRL --> AI["Carollina AI (Spring AI + Gemini)"]
+    AI -->|"@Tool (Leitura / HITL)"| SRV
+    SRV --> REPO["Repositories (Spring Data JPA)"]
+    REPO --> DB[("PostgreSQL")]
+```
+
+```text
+Collina/
+├── backend/
+│   ├── Dockerfile
+│   ├── .env.example
+│   ├── pom.xml
+│   └── src/
+│       ├── main/java/br/ufs/dcomp/collina/
+│       │   ├── chat/          # Carollina AI (controller, service, tools, dto, config)
+│       │   ├── config/        # SecurityConfig, FirebaseConfig, SchedulingConfig
+│       │   ├── controller/    # Endpoints REST por módulo (auth, associados, espacos, estoque, financeiro, funcionarios)
+│       │   ├── dto/           # Records de entrada e saída por módulo
+│       │   ├── exception/     # GlobalExceptionHandler e exceções de domínio
+│       │   ├── model/         # Entidades JPA (@Entity) e enums
+│       │   ├── repository/    # Interfaces Spring Data JPA
+│       │   └── service/       # Regras de negócio, transações e agendadores
+│       └── test/java/br/ufs/dcomp/collina/  # Testes unitários por módulo
+├── frontend/
+│   ├── .env.example
+│   ├── vercel.json
+│   └── src/
+│       ├── components/        # Layout, Navbar, Sidebar (ChatSidebar), Modal
+│       ├── config/            # Inicialização do Firebase Web SDK
+│       ├── context/           # AuthContext
+│       ├── features/          # associados, auth, dashboard, espacos, estoque, financeiro, funcionarios, pedidos
+│       ├── routes/            # AppRoutes e ProtectedRoute (RBAC)
+│       ├── services/          # api.ts (Axios + interceptor JWT) e serviços por domínio
+│       ├── types/             # Tipagens globais TypeScript
+│       └── utils/             # Formatadores e barramento de eventos do chat
+├── Docs/                      # Documentação oficial do projeto (.pdf)
+└── render.yaml                # Blueprint de deploy no Render
+```
+
+---
+
+## Autenticação e Variáveis de Ambiente
+
+O sistema utiliza **Firebase Authentication** no cliente e **Firebase Admin SDK** no servidor. Nenhuma credencial sensível é versionada no repositório — utilize os arquivos de referência `backend/.env.example` e `frontend/.env.example`.
+
+### Variáveis do Back-end (`backend/.env.example`)
+
+| Variável | Obrigatória | Descrição |
+| :--- | :---: | :--- |
+| `DB_URL` | Não* | JDBC do PostgreSQL (padrão: `jdbc:postgresql://localhost:5432/collina_db`) |
+| `DB_USERNAME` / `DB_PASSWORD` | Não* | Credenciais do banco (padrão local: `postgres` / `postgres`) |
+| `FIREBASE_CREDENTIALS_PATH` | Sim** | Caminho local para o JSON da conta de serviço do Firebase |
+| `FIREBASE_CREDENTIALS_JSON` | Sim** | Alternativa ao caminho: conteúdo JSON completo em uma linha |
+| `GEMINI_API_KEY` | Para IA | Chave da API do Google Gemini utilizada pela Carollina AI |
+| `COLLINA_ADMIN_EMAILS` | Recomendada | Lista de e-mails (separados por vírgula) promovidos automaticamente a `ADMIN` |
+| `COLLINA_CORS_ORIGINS` | Não | Origens permitidas no CORS (padrão: `http://localhost:5173`) |
+| `COLLINA_RESERVAS_MAX_DIAS` | Não | Antecedência máxima em dias para reservas (padrão: `7`) |
+
+*\* Padrões locais funcionam automaticamente se o PostgreSQL local usar `collina_db` / `postgres` / `postgres`.*  
+*\*\* Informe `FIREBASE_CREDENTIALS_PATH`, `FIREBASE_CREDENTIALS_JSON` ou `GOOGLE_APPLICATION_CREDENTIALS`.*
+
+### Variáveis do Front-end (`frontend/.env.example`)
+
+Crie `frontend/.env` a partir de `frontend/.env.example` preenchendo:
+- `VITE_API_URL` (padrão local: `http://localhost:8080`)
+- `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`
+- `VITE_RESERVAS_MAX_DIAS=7` e `VITE_GATEWAY_STUB=false` *(opcionais)*
+
+---
+
+## Como Executar Localmente
+
+### Pré-requisitos
+- **Java JDK 21**
+- **Node.js 20+** e **npm**
+- **PostgreSQL 16+**
+
+### 1. Banco de dados
+Crie o banco `collina_db` no PostgreSQL (porta `5432`). As tabelas são criadas e atualizadas automaticamente na inicialização pelo Hibernate (`spring.jpa.hibernate.ddl-auto=update`).
+
+### 2. Back-end (Spring Boot)
+Configure as variáveis de ambiente (`FIREBASE_CREDENTIALS_PATH`, `GEMINI_API_KEY` e, opcionalmente, `COLLINA_ADMIN_EMAILS`) e execute:
+
+```bash
+cd backend
+./mvnw spring-boot:run
+```
+
+No Windows (PowerShell):
+```powershell
+cd backend
+.\mvnw.cmd spring-boot:run
+```
+
+A API ficará disponível em `http://localhost:8080`.
+
+### 3. Front-end (React + Vite)
+Crie `frontend/.env` com base em `frontend/.env.example` e execute:
 
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
-Acesse a aplicação no navegador pelo endereço indicado (geralmente `http://localhost:5173`).
+
+A aplicação ficará disponível em `http://localhost:5173`.
 
 ---
 
-## 🌿 Fluxo de Trabalho do Time (Git & GitHub)
+## Testes Automatizados
 
-Para mantermos o projeto organizado e evitarmos conflitos de código entre os 7 integrantes:
+### Back-end (JUnit 5 + Mockito)
+A suíte unitária cobre as regras de negócio de Espaços/Reservas, Estoque, Funcionários/Escalas/RH e todo o módulo da Carollina AI (HITL, locks de concorrência, roteador de módulos, ferramentas e matriz RBAC):
 
-1. **Nunca faça commit direto na branch `main`:** A branch `main` sempre deve conter código estável.
-2. **Cada módulo tem sua respectiva branch, use ela para codar seu modulo**
-3. **Abra um Pull Request (PR):** Quando terminar a funcionalidade, abra um PR para a `main` e peça a revisão de pelo menos um colega do grupo antes de realizar o merge.
+```powershell
+cd backend
+.\mvnw.cmd test -Dtest="!CollinaApiApplicationTests"
+```
+*(No Linux/macOS, substitua `.\mvnw.cmd` por `./mvnw`. O teste de contexto completo `CollinaApiApplicationTests` exige credenciais válidas do Firebase configuradas no ambiente.)*
+
+### Front-end (TypeScript + Build de Produção)
+```bash
+cd frontend
+npm run build
+```
+
+---
+
+## Deploy
+
+- **Aplicação publicada:** https://collina-web.onrender.com
+- **Back-end (Docker / Render):** empacotado via [backend/Dockerfile](backend/Dockerfile) (build multi-stage com Maven + Eclipse Temurin JRE 21 Alpine otimizado para containers de 512 MB) e descrito no blueprint [render.yaml](render.yaml), com health check em `/api/planos`.
+- **Front-end (SPA):** preparado para hospedagem estática no Render ou Vercel (com rewrite configurado em [frontend/vercel.json](frontend/vercel.json)), apontando para o back-end via `VITE_API_URL`.
+
+---
+
+## Documentação e Coleções HTTP
+
+Os artefatos de Engenharia de Software do projeto estão versionados em [`Docs/`](Docs/):
+
+- [Requisitos](Docs/Requisitos.pdf)
+- [Diagramas de Casos de Uso](Docs/Diagramas%20de%20casos%20de%20uso.pdf)
+- [Arquitetura de Software](Docs/Arquitetura%20de%20Software.pdf)
+- [Design do Sistema](Docs/Design_%20Collina.pdf)
+- [Plano de Projeto](Docs/Plano%20de%20Projeto.pdf)
+- [Manual do Usuário](Docs/Manual_do_Usuario_Collina.pdf)
+- [Plano de Ensino](Docs/Plano_de_ensino.pdf)
+
+Para testes manuais dos endpoints (REST Client / IntelliJ HTTP Client), o repositório também inclui coleções `.http` por módulo:
+- [`chat.http`](backend/src/main/java/br/ufs/dcomp/collina/chat/chat.http)
+- [`associados.http`](backend/src/main/java/br/ufs/dcomp/collina/controller/associados/associados.http)
+- [`espacos.http`](backend/src/main/java/br/ufs/dcomp/collina/controller/espacos/espacos.http)
+- [`estoque.http`](backend/src/main/java/br/ufs/dcomp/collina/controller/estoque/estoque.http)
+- [`financeiro.http`](backend/src/main/java/br/ufs/dcomp/collina/controller/financeiro/financeiro.http) | [`financeiroMensalidades.http`](backend/src/main/java/br/ufs/dcomp/collina/controller/financeiro/financeiroMensalidades.http) | [`pagamento.http`](backend/src/main/java/br/ufs/dcomp/collina/controller/financeiro/pagamento.http)
+- [`funcionarios.http`](backend/src/main/java/br/ufs/dcomp/collina/controller/funcionarios/funcionarios.http)
+
+---
+
+## Equipe
+
+- **Davi Alves Matos**
+- **Edno Bezerra Nascimento Junior**
+- **Ian Marcel Santos Santana**
+- **João Pedro Costa Cruz**
+- **Nathan Alejandro Pereira Soares Ramirez**
+- **Pedro Henrique Moura Andrade**
+- **Ricardo Gomes Miranda**
