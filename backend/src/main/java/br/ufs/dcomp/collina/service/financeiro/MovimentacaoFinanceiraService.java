@@ -9,14 +9,18 @@ import br.ufs.dcomp.collina.dto.financeiro.FiltroMovimentacaoRequestDTO;
 import br.ufs.dcomp.collina.dto.financeiro.MovimentacaoFinanceiraRequestDTO;
 import br.ufs.dcomp.collina.dto.financeiro.MovimentacaoFinanceiraResponseDTO;
 import br.ufs.dcomp.collina.dto.financeiro.SaldoClubeResponseDTO;
+import br.ufs.dcomp.collina.model.auth.PerfilUsuarioEnum;
+import br.ufs.dcomp.collina.model.auth.UsuarioAutenticado;
 import br.ufs.dcomp.collina.model.financeiro.MovimentacaoFinanceira;
 import br.ufs.dcomp.collina.model.financeiro.OrigemMovimentacaoEnum;
 import br.ufs.dcomp.collina.model.financeiro.Pagamento;
 import br.ufs.dcomp.collina.model.financeiro.SaldoClube;
 import br.ufs.dcomp.collina.model.financeiro.SituacaoMovimentacaoEnum;
 import br.ufs.dcomp.collina.model.financeiro.TipoMovimentacaoEnum;
+import br.ufs.dcomp.collina.model.funcionarios.Funcionario;
 import br.ufs.dcomp.collina.repository.financeiro.MovimentacaoFinanceiraRepository;
 import br.ufs.dcomp.collina.repository.financeiro.SaldoClubeRepository;
+import br.ufs.dcomp.collina.service.financeiro.integracao.VerificadorDeFuncionario;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -35,10 +39,8 @@ public class MovimentacaoFinanceiraService {
     @Autowired
     private SolicitacaoGastoService solicitacaoService;
 
-    /* Preciso de mais classes para utilizar este
     @Autowired
-    private FuncionarioService funcionarioService; 
-    */
+    private VerificadorDeFuncionario verificadorDeFuncionario;
 
     private static final LocalDateTime DATA_MINIMA = LocalDateTime.of(1900, 1, 1, 0, 0);
     private static final LocalDateTime DATA_MAXIMA = LocalDateTime.of(9999, 12, 31, 0, 0);
@@ -46,13 +48,13 @@ public class MovimentacaoFinanceiraService {
     // RF-F01/RF-F02/RF-F17 - Cadastro e realização de movimentações financeiras
     @Transactional
     public MovimentacaoFinanceiraResponseDTO registrar(
-            MovimentacaoFinanceiraRequestDTO dados, Long funcionarioId) {
+            MovimentacaoFinanceiraRequestDTO dados, UsuarioAutenticado usuarioLogado) {
 
         // Verificação dos dados
         validarDados(dados);
-        if (funcionarioId == null) {
-            throw new IllegalArgumentException("O id do funcionário é obrigatório.");
-        }
+        Funcionario funcionario = verificadorDeFuncionario.resolverEExigirHabilitado(
+                usuarioLogado,
+                PerfilUsuarioEnum.ADMIN, PerfilUsuarioEnum.FINANCEIRO);
         if (dados.origem() == OrigemMovimentacaoEnum.PAGAMENTO) {
             throw new IllegalArgumentException("Uma operação de pagamento não pode ser registrada.");
         }
@@ -82,7 +84,7 @@ public class MovimentacaoFinanceiraService {
         aplicarVariacao(saldo, variacao);
 
         MovimentacaoFinanceira mov = criarMovimentacao(dados);
-        mov.setFuncionarioId(funcionarioId);
+        mov.setFuncionario(funcionario);
 
         return new MovimentacaoFinanceiraResponseDTO(movimentacaoRepository.save(mov));
     }
@@ -155,16 +157,16 @@ public class MovimentacaoFinanceiraService {
     // RF-F23 - Edição de Movimentação Financeira
     @Transactional
     public MovimentacaoFinanceiraResponseDTO editar(
-        Long id, MovimentacaoFinanceiraRequestDTO dados, Long funcionarioId) {
+        Long id, MovimentacaoFinanceiraRequestDTO dados, UsuarioAutenticado usuarioLogado) {
 
         // Verificação dos dados
         validarDados(dados);
         if (id == null) {
             throw new IllegalArgumentException("O id da movimentação é obrigatório.");
         }
-        if (funcionarioId == null) {
-            throw new IllegalArgumentException("O id do funcionário é obrigatório.");
-        }
+        Funcionario funcionario = verificadorDeFuncionario.resolverEExigirHabilitado(
+                usuarioLogado,
+                PerfilUsuarioEnum.ADMIN, PerfilUsuarioEnum.FINANCEIRO);
 
         MovimentacaoFinanceira mov = movimentacaoRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Movimentacao financeira não encontrada."));
@@ -193,7 +195,7 @@ public class MovimentacaoFinanceiraService {
         }
 
         mov.atualizar(dados.descricao(), dados.valor().setScale(2, RoundingMode.UNNECESSARY));
-        mov.setFuncionarioId(funcionarioId);
+        mov.setFuncionario(funcionario);
 
         return new MovimentacaoFinanceiraResponseDTO(movimentacaoRepository.save(mov));
     }
@@ -201,17 +203,17 @@ public class MovimentacaoFinanceiraService {
     // RF-F24 - Remoção de Movimentação Financeira
     @Transactional
     public MovimentacaoFinanceiraResponseDTO cancelar(
-        Long id, String motivo, Long funcionarioId) {
+        Long id, String motivo, UsuarioAutenticado usuarioLogado) {
 
         if (id == null) {
             throw new IllegalArgumentException("O id da movimentação é obrigatório");
         }
-        if (funcionarioId == null) {
-            throw new IllegalArgumentException("O id do funcionário é obrigatório.");
-        }
         if (motivo == null || motivo.isBlank()) {
             throw new IllegalArgumentException("O motivo do cancelamento é obrigatório.");
         }
+        Funcionario funcionario = verificadorDeFuncionario.resolverEExigirHabilitado(
+                usuarioLogado,
+                PerfilUsuarioEnum.ADMIN, PerfilUsuarioEnum.FINANCEIRO);
 
         MovimentacaoFinanceira mov = movimentacaoRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Movimentacao financeira não encontrada."));
@@ -227,7 +229,7 @@ public class MovimentacaoFinanceiraService {
         BigDecimal estorno = efeito(mov.getTipo(), mov.getValor()).negate();
         aplicarVariacao(obterSaldoParaAtualizar(), estorno);
 
-        mov.setFuncionarioId(funcionarioId);
+        mov.setFuncionario(funcionario);
         mov.cancelar(motivo);
 
         return new MovimentacaoFinanceiraResponseDTO(movimentacaoRepository.save(mov));

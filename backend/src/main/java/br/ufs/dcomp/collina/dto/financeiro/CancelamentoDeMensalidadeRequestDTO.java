@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.FutureOrPresent;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
@@ -16,6 +17,7 @@ public record CancelamentoDeMensalidadeRequestDTO(
     String justificativa,
 
     @NotNull(message = "A nova mensalidade deve ter uma data de vencimento")
+    @FutureOrPresent(message = "A data de vencimento não pode ser anterior à data atual")
     LocalDate novoVencimento,
 
     @NotNull(message = "A nova mensalidade deve ter um valor.")

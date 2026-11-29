@@ -16,10 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import br.ufs.dcomp.collina.dto.financeiro.GastoAvulsoRequestDTO;
 import br.ufs.dcomp.collina.dto.financeiro.MensalidadeResponseDTO;
-import br.ufs.dcomp.collina.exception.ResourceNotFoundException;
-import br.ufs.dcomp.collina.model.auth.Usuario;
 import br.ufs.dcomp.collina.model.auth.UsuarioAutenticado;
-import br.ufs.dcomp.collina.repository.auth.UsuarioRepository;
 import br.ufs.dcomp.collina.service.financeiro.MensalidadeService;
 import jakarta.validation.Valid;
 
@@ -30,9 +27,6 @@ public class MensalidadeController {
     @Autowired
     private MensalidadeService mensalidadeService;
 
-    @Autowired
-    private UsuarioRepository usuarioRepository;
-
     // RF-F06: listar as mensalidades de um titular (todas ou de uma competência) (200 OK).
     @GetMapping
     public ResponseEntity<List<MensalidadeResponseDTO>> listar(
@@ -41,23 +35,14 @@ public class MensalidadeController {
         return ResponseEntity.ok(mensalidadeService.listarMensalidadesDoAssociado(associadoId, competencia));
     }
 
-    // RF-F08: lançar gasto avulso (200 OK). O funcionário responsável é resolvido a partir
-    // do usuário autenticado no token Firebase.
+    // RF-F08: lançar gasto avulso (200 OK). O funcionário responsável é resolvido e validado
+    // a partir do usuário autenticado no token Firebase.
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'FINANCEIRO', 'RECEPCAO')")
     @PostMapping("/gastos-avulsos")
     public ResponseEntity<MensalidadeResponseDTO> incluirGastoAvulso(
             @Valid @RequestBody GastoAvulsoRequestDTO dto,
             @AuthenticationPrincipal UsuarioAutenticado usuarioLogado) {
-        Long funcionarioId = obterIdFuncionario(usuarioLogado);
-        MensalidadeResponseDTO mensalidade = mensalidadeService.incluirGastoAvulso(dto, funcionarioId, LocalDateTime.now());
+        MensalidadeResponseDTO mensalidade = mensalidadeService.incluirGastoAvulso(dto, usuarioLogado, LocalDateTime.now());
         return ResponseEntity.ok(mensalidade);
-    }
-
-    private Long obterIdFuncionario(UsuarioAutenticado usuario) {
-        if (usuario == null || usuario.uid() == null || usuario.uid().isBlank()) {
-            throw new IllegalArgumentException("Usuário não autenticado.");
-        }
-        Usuario usuarioBanco = usuarioRepository.findByFirebaseUid(usuario.uid())
-                .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado no cadastro do sistema."));
-        return usuarioBanco.getId().longValue();
     }
 }

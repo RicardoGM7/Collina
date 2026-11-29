@@ -17,10 +17,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import br.ufs.dcomp.collina.dto.financeiro.ConfirmacaoManualRequest;
 import br.ufs.dcomp.collina.dto.financeiro.PagamentoResponseDTO;
-import br.ufs.dcomp.collina.exception.ResourceNotFoundException;
-import br.ufs.dcomp.collina.model.auth.Usuario;
 import br.ufs.dcomp.collina.model.auth.UsuarioAutenticado;
-import br.ufs.dcomp.collina.repository.auth.UsuarioRepository;
 import br.ufs.dcomp.collina.service.financeiro.PagamentoService;
 import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -32,20 +29,17 @@ public class PagamentoController {
     @Autowired
     private PagamentoService pagamentoService;
 
-    @Autowired
-    private UsuarioRepository usuarioRepository;
-
     // RF-F18 / RF-F22: confirma manualmente o pagamento de uma mensalidade PENDENTE ou ATRASADA
     // (201 Created). Cria o Pagamento, marca a mensalidade como PAGA e lança a entrada no caixa.
-    // O funcionário autenticado é obtido a partir de tb_usuario através do token Firebase.
+    // O funcionário autenticado é validado a partir de tb_usuario/tb_funcionario através do token Firebase.
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'RECEPCAO')")
     @PostMapping("/mensalidades/{mensalidadeId}/confirmar-pagamento")
     public ResponseEntity<PagamentoResponseDTO> confirmarManualmente(
             @PathVariable Long mensalidadeId,
             @Valid @RequestBody ConfirmacaoManualRequest dados,
             @AuthenticationPrincipal UsuarioAutenticado usuarioLogado) {
 
-        Long funcionarioId = obterIdFuncionario(usuarioLogado);
-        PagamentoResponseDTO response = pagamentoService.confirmarManualmente(mensalidadeId, dados, funcionarioId);
+        PagamentoResponseDTO response = pagamentoService.confirmarManualmente(mensalidadeId, dados, usuarioLogado);
 
         // O request é de /mensalidades/..., então o Location é montado a partir da raiz da aplicação.
         URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
@@ -54,15 +48,6 @@ public class PagamentoController {
                 .toUri();
 
         return ResponseEntity.created(location).body(response);
-    }
-
-    private Long obterIdFuncionario(UsuarioAutenticado usuario) {
-        if (usuario == null || usuario.uid() == null || usuario.uid().isBlank()) {
-            throw new IllegalArgumentException("Usuário não autenticado.");
-        }
-        Usuario usuarioBanco = usuarioRepository.findByFirebaseUid(usuario.uid())
-                .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado no cadastro do sistema."));
-        return usuarioBanco.getId().longValue();
     }
 
     // Consulta um pagamento (200 OK). 404 se não existir.
