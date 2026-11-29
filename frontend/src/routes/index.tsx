@@ -1,6 +1,5 @@
-import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { MainLayout } from '../components/Layout/MainLayout'
-import { useAuth } from '../context/AuthContext'
 import { LoginPage } from '../features/auth/LoginPage'
 import { RegisterPage } from '../features/auth/RegisterPage'
 import { AdminHomePage } from '../features/dashboard/AdminHomePage'
@@ -18,44 +17,8 @@ import { InadimplentesPage } from '../features/financeiro/InadimplentesPage'
 import { MensalidadesAssociadoPage } from '../features/financeiro/MensalidadesAssociadoPage'
 import { ProcessamentoMensalidadesPage } from '../features/financeiro/ProcessamentoMensalidadesPage'
 import { RecepcaoHomePage } from '../features/financeiro/RecepcaoHomePage'
-import { HOME_POR_PERFIL, PERFIL_LABEL } from '../types/user'
+import { EscalaPage } from '../features/funcionarios/EscalaPage'
 import { ProtectedRoute, PublicOnlyRoute, RootRedirect } from './ProtectedRoute'
-
-function ModulePlaceholder({ title }: { title: string }) {
-  const { usuario } = useAuth()
-  const { pathname } = useLocation()
-  const home = usuario ? HOME_POR_PERFIL[usuario.perfil] : '/'
-  const nomeHome = usuario ? PERFIL_LABEL[usuario.perfil] : 'início'
-  const mostrarVoltar = pathname !== home
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-      {mostrarVoltar && (
-        <Link
-          to={home}
-          style={{
-            alignSelf: 'flex-start',
-            padding: '8px 14px',
-            borderRadius: '12px',
-            backgroundColor: '#0B1F33',
-            color: '#FFFFFF',
-            fontSize: '12px',
-            fontWeight: 700,
-            textDecoration: 'none',
-          }}
-        >
-          ← Voltar ao painel ({nomeHome})
-        </Link>
-      )}
-      <h1 style={{ fontSize: '24px', fontWeight: 800, color: '#0B1F33' }}>
-        {title}
-      </h1>
-      <p style={{ fontSize: '14px', color: '#64748B' }}>
-        Esta tela será construída no próximo passo.
-      </p>
-    </div>
-  )
-}
 
 /*
   CONTROLE DE ACESSO POR PERFIL (RBAC)
@@ -118,12 +81,10 @@ export function AppRoutes() {
               <Route path="/pedidos" element={<AdminPedidosPage />} />
             </Route>
 
-            {/* Escalas e turnos */}
+            {/* Escalas e turnos / Módulo de Funcionários */}
             <Route element={<ProtectedRoute perfis={['ADMIN', 'ESCALA_RH']} />}>
-              <Route
-                path="/escala"
-                element={<ModulePlaceholder title="Escala de Hoje" />}
-              />
+              <Route path="/escala" element={<EscalaPage />} />
+              <Route path="/funcionarios" element={<EscalaPage />} />
             </Route>
 
             {/* Recepção: atendimento e reservas */}
